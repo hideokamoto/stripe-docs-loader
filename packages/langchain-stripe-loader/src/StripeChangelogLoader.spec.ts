@@ -393,5 +393,27 @@ describe('StripeChangelogDocumentLoader', () => {
       );
       expect(sleep.mock.calls).toEqual([[10]]);
     });
+
+    it('詳細ページの取得で例外が出たらエラーを記録し、表の要約にフォールバックして続ける', async () => {
+      const logger = silentLogger();
+      const detailFetch = fakeFetch();
+      const fetch = vi.fn(async (url: string) => {
+        if (url.includes('/paypay.md')) throw new TypeError('network down');
+        return detailFetch(url);
+      });
+      const loader = new StripeChangelogDocumentLoader({
+        fetch,
+        rateLimit: { ...noDelay, maxRetries: 0 },
+        logger,
+      });
+
+      const docs = await loader.load({ includeDetails: true, releases: ['Endive'] });
+
+      expect(docs.map(doc => doc.metadata.detailsFetched)).toEqual([false, true]);
+      expect(docs[0].pageContent).toContain('# Adds PayPay');
+      expect(logger.error).toHaveBeenCalledWith(
+        'Error fetching https://docs.stripe.com/changelog/endive/2026-11-18/paypay.md?locale=en-US: TypeError: network down'
+      );
+    });
   });
 });

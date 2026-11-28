@@ -127,21 +127,25 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
       if (entry.link) {
         await delayWithJitter(requestDelayMs, requestJitterMs, this.options.sleep);
         const url = toMarkdownUrl(entry.link, locale);
-        const response = await fetchWithRetry(url, undefined, {
-          rateLimit: this.options.rateLimit,
-          fetch: this.options.fetch,
-          sleep: this.options.sleep,
-          onRetry: ({ attempt, waitMs, reason }) =>
+        try {
+          const response = await fetchWithRetry(url, undefined, {
+            rateLimit: this.options.rateLimit,
+            fetch: this.options.fetch,
+            sleep: this.options.sleep,
+            onRetry: ({ attempt, waitMs, reason }) =>
+              this.options.logger.warn(
+                `Retrying ${url} (attempt ${attempt}, ${reason}) in ${waitMs}ms`
+              ),
+          });
+          if (response.status >= 400) {
             this.options.logger.warn(
-              `Retrying ${url} (attempt ${attempt}, ${reason}) in ${waitMs}ms`
-            ),
-        });
-        if (response.status >= 400) {
-          this.options.logger.warn(
-            `Skipping details of ${entry.link} - HTTP status: ${response.status}`
-          );
-        } else {
-          detail = (await response.text()).trim();
+              `Skipping details of ${entry.link} - HTTP status: ${response.status}`
+            );
+          } else {
+            detail = (await response.text()).trim();
+          }
+        } catch (error) {
+          this.options.logger.error(`Error fetching ${url}: ${error}`);
         }
       }
       documents.push(
