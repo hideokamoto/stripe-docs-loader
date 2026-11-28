@@ -98,7 +98,9 @@ export function parseStripeChangelog(
       .slice(1, -1)
       .split('|')
       .map(cell => cell.trim());
-    if (cells[0] === 'Title' || cells[0] === '---') {
+    const isHeader = cells[0].toLowerCase() === 'title';
+    const isSeparator = cells.every(cell => /^:?-+:?$/.test(cell));
+    if (isHeader || isSeparator) {
       continue;
     }
 

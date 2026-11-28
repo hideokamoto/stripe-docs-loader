@@ -334,4 +334,17 @@ Preview text only.
       [],
     ]);
   });
+
+  it('表の見出し行と区切り行は、大文字小文字や揃え記号があってもエントリにしない', () => {
+    const markdown = `## 2026-11-18.endive
+
+| title | affected products | breaking change? | category |
+| :--- | :---: | ---: | --- |
+| Removes a parameter | Payments | Breaking | api |
+`;
+
+    expect(parseStripeChangelog(markdown)[0].entries.map(entry => entry.title)).toEqual([
+      'Removes a parameter',
+    ]);
+  });
 });
