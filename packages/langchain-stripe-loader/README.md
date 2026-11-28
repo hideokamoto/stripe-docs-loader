@@ -98,6 +98,29 @@ const specificDocuments = await loader.load({
 });
 ```
 
+### Loading the Stripe API Changelog
+
+```typescript
+import { StripeChangelogDocumentLoader } from 'langchain-stripe-loader';
+
+const loader = new StripeChangelogDocumentLoader();
+
+// One document per changelog entry (one request for the whole changelog)
+const entries = await loader.load();
+
+// Narrow down, and fetch each entry's detail page (Markdown) as the page content
+const breaking = await loader.load({
+  locale: 'ja-JP',
+  since: '2026-01-01', // version date on or after (YYYY-MM-DD)
+  releases: ['Dahlia', 'Endive'],
+  breakingOnly: true,
+  limit: 20, // newest first
+  includeDetails: true, // one extra request per entry, sent one at a time
+});
+```
+
+Metadata: `source`, `title`, `version` (e.g. `2026-11-18.endive`), `date`, `release` (e.g. `Endive`, or a year such as `2024` for older entries), `category`, `affectedProducts`, `breaking`, `changeType` (`api` / `stripejs`), and `detailsFetched` when `includeDetails` is set. If a detail page cannot be fetched, the entry falls back to the changelog row summary.
+
 ## API Reference
 
 ### StripeDocsDocumentLoader
@@ -134,6 +157,23 @@ constructor(options?: boolean | StripeLoaderOptions)
 **Methods**
 
 - `load(options?: { resource?: string; locale?: string; urls?: string[] }): Promise<Document[]>` - Load documents from Stripe.com with optional filtering. Pages that return HTTP 400 or higher are skipped
+
+### StripeChangelogDocumentLoader
+
+Document loader for the Stripe API changelog (docs.stripe.com/changelog).
+
+**Constructor**
+
+```typescript
+constructor(options?: boolean | StripeLoaderOptions)
+```
+
+- Same options as the other loaders (`debug`, `logger`, `rateLimit`, `fetch`, `sleep`)
+
+**Methods**
+
+- `load(options?: StripeChangelogLoadOptions): Promise<Document[]>` - `locale`, `since`, `releases`, `breakingOnly`, `limit`, `includeDetails`
+- `fetchEntries(options?): Promise<StripeChangelogEntry[]>` - The filtered entries without building documents
 
 ## How It Works
 

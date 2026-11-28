@@ -119,6 +119,14 @@ const customDocuments = await comLoader.load({
   resource: '/jobs', // Filter by resource path
   locale: 'en-US', // Specify locale
 });
+
+// Loading the Stripe API changelog (one document per entry)
+import { StripeChangelogDocumentLoader } from 'langchain-stripe-loader';
+
+const changelog = await new StripeChangelogDocumentLoader().load({
+  since: '2026-01-01',
+  breakingOnly: true,
+});
 ```
 
 ## Project Structure

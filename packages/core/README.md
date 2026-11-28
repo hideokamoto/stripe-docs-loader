@@ -179,6 +179,23 @@ for (const url of urls) {
 }
 ```
 
+### Stripe API changelog
+
+```typescript
+import { fetchStripeChangelog, parseStripeChangelog } from 'stripe-loaders-core';
+
+// Fetch https://docs.stripe.com/changelog.md (retried on 429 / 5xx) and parse it
+const versions = await fetchStripeChangelog({ locale: 'ja-JP' });
+for (const version of versions) {
+  console.log(version.release, version.version, version.entries.length);
+}
+
+// Or parse Markdown you already have
+const parsed = parseStripeChangelog(markdown);
+```
+
+Each version has `release` (e.g. `Endive`, or a year such as `2024` for older entries), `version` (e.g. `2026-11-18.endive`), `date` (`YYYY-MM-DD`), and `entries`. Each entry has `title`, `link` (absolute URL of the Markdown detail page, or an empty string), `category`, `affectedProducts`, `isBreakingChange`, and `changeType` (`api` / `stripejs`). Versions without entries are omitted.
+
 ### Logger Interface
 
 Interface for custom loggers.
