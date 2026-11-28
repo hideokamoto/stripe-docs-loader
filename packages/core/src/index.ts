@@ -2,6 +2,35 @@
  * Utility functions for processing Stripe docs sitemaps
  */
 
+import {
+  fetchWithRetry,
+  resolveRateLimit,
+  RequestPacer,
+  type FetchLike,
+  type RateLimitOptions,
+  type SleepFn,
+} from './http';
+
+export * from './http';
+
+/**
+ * Escape a string so it can be embedded in a regular expression literally.
+ */
+export function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export interface SitemapProcessorOptions {
+  debug?: boolean;
+  logger?: Logger;
+  /** Rate limiting and retry settings for sitemap requests. */
+  rateLimit?: Partial<RateLimitOptions>;
+  /** Custom fetch implementation (defaults to the global fetch). */
+  fetch?: FetchLike;
+  /** Custom sleep implementation, mainly for tests. */
+  sleep?: SleepFn;
+}
+
 /**
  * Logger interface for SitemapProcessor
  */
@@ -40,14 +69,30 @@ export class ConsoleLogger implements Logger {
 export class SitemapProcessor {
   private debug: boolean;
   private logger: Logger;
+  private rateLimit: RateLimitOptions;
+  private fetchImpl?: FetchLike;
+  private sleep?: SleepFn;
 
   /**
    * Constructor for SitemapProcessor
    * @param options Configuration options
    */
-  constructor(options: { debug?: boolean; logger?: Logger } = {}) {
+  constructor(options: SitemapProcessorOptions = {}) {
     this.debug = options.debug ?? false;
     this.logger = options.logger ?? new ConsoleLogger(this.debug);
+    this.rateLimit = resolveRateLimit(options.rateLimit);
+    this.fetchImpl = options.fetch;
+    this.sleep = options.sleep;
+  }
+
+  private fetchUrl(url: string): Promise<Response> {
+    return fetchWithRetry(url, undefined, {
+      rateLimit: this.rateLimit,
+      fetch: this.fetchImpl,
+      sleep: this.sleep,
+      onRetry: ({ attempt, waitMs, reason }) =>
+        this.logWarning(`Retrying ${url} (attempt ${attempt}, ${reason}) in ${waitMs}ms`),
+    });
   }
 
   /**
@@ -84,7 +129,7 @@ export class SitemapProcessor {
     content: string,
     baseUrl: string = 'https://docs.stripe.com/'
   ): string[] {
-    const urlRegex = new RegExp(`<loc>(${baseUrl}[^<]+)<\/loc>`, 'g');
+    const urlRegex = new RegExp(`<loc>(${escapeRegExp(baseUrl)}[^<]+)<\/loc>`, 'g');
     const urls: string[] = [];
     let match;
 
@@ -159,7 +204,7 @@ export class SitemapProcessor {
    * @returns List of retrieved URLs
    */
   public async fetchAndProcessSitemap(url: string, baseUrl?: string): Promise<string[]> {
-    const response = await fetch(url);
+    const response = await this.fetchUrl(url);
 
     if (!response.ok) {
       throw new Error(`Failed to fetch sitemap: ${response.status} ${response.statusText}`);
@@ -177,7 +222,9 @@ export class SitemapProcessor {
    */
   public async fetchAndProcessSitemapIndex(indexUrl: string, baseUrl?: string): Promise<string[]> {
     this.log(`Fetching sitemap index: ${indexUrl}`);
-    const response = await fetch(indexUrl);
+    const pacer = new RequestPacer(this.rateLimit, this.sleep);
+    await pacer.wait();
+    const response = await this.fetchUrl(indexUrl);
 
     if (!response.ok) {
       throw new Error(`Failed to fetch sitemap index: ${response.status} ${response.statusText}`);
@@ -193,6 +240,7 @@ export class SitemapProcessor {
     for (let i = 0; i < sitemapUrls.length; i++) {
       const sitemapUrl = sitemapUrls[i];
       this.log(`Processing partition ${i + 1}/${sitemapUrls.length}: ${sitemapUrl}`);
+      await pacer.wait();
       const urls = await this.fetchAndProcessSitemap(sitemapUrl, baseUrl);
       this.log(`Retrieved ${urls.length} URLs from partition ${i + 1}`);
       allUrls.push(...urls);

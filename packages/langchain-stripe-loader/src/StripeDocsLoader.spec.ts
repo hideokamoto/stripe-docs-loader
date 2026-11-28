@@ -3,7 +3,8 @@ import { StripeDocsDocumentLoader } from './StripeDocsLoader';
 import * as urlFilter from './utils/url-filter';
 
 // モックの作成
-vi.mock('stripe-loaders-core', () => ({
+vi.mock('stripe-loaders-core', async importOriginal => ({
+  ...(await importOriginal<typeof import('stripe-loaders-core')>()),
   SitemapProcessor: vi.fn().mockImplementation(() => ({
     fetchAndProcessSitemap: vi
       .fn()
@@ -16,7 +17,8 @@ vi.mock('stripe-loaders-core', () => ({
   })),
 }));
 
-vi.mock('./utils', () => ({
+vi.mock('./utils', async importOriginal => ({
+  ...(await importOriginal<typeof import('./utils')>()),
   extractArticleFromHTML: vi.fn().mockReturnValue(['<p>Test content</p>']),
 }));
 
@@ -44,7 +46,7 @@ describe('StripeDocsDocumentLoader', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    loader = new StripeDocsDocumentLoader();
+    loader = new StripeDocsDocumentLoader({ rateLimit: { requestDelayMs: 0, requestJitterMs: 0 } });
   });
 
   describe('fetchArticlesFromSitemap', () => {
@@ -57,6 +59,7 @@ describe('StripeDocsDocumentLoader', () => {
         locale: 'ja',
         resource: 'connect',
         excludeResources: ['billing'],
+        format: 'html',
       });
 
       // filterUrls関数が正しいパラメータで呼び出されたことを確認

@@ -122,11 +122,14 @@ The main class for processing sitemaps.
 #### Constructor
 
 ```typescript
-constructor(options: { debug?: boolean; logger?: Logger } = {})
+constructor(options: SitemapProcessorOptions = {})
 ```
 
 - `options.debug`: Enable debug mode (default: false)
-- `options.logger`: Custom logger implementation (default: ConsoleLogger)
+- `options.logger`: Custom logger implementation (default: ConsoleLogger, which prints `log` / `warn` only in debug mode)
+- `options.rateLimit`: Rate limiting and retry settings (see below)
+- `options.fetch`: Custom fetch implementation (default: global `fetch`)
+- `options.sleep`: Custom sleep implementation, mainly for tests
 
 #### Methods
 
@@ -149,6 +152,32 @@ constructor(options: { debug?: boolean; logger?: Logger } = {})
 
 - `fetchAndProcessSitemapIndex(indexUrl: string, baseUrl?: string): Promise<string[]>`
   - Fetch a sitemap index and process all referenced sitemaps
+
+### Rate limiting and retries
+
+Sitemap requests (and the loaders in `langchain-stripe-loader`) are sent one at a time.
+`fetchAndProcessSitemapIndex` waits between partitions, and every request retries HTTP 429 / 5xx
+responses and network errors with exponential backoff, honouring `Retry-After`.
+
+| Option            | Default | Meaning                                                 |
+| ----------------- | ------- | ------------------------------------------------------- |
+| `requestDelayMs`  | 1000    | Delay between requests                                  |
+| `requestJitterMs` | 500     | Random variation (±half of this value)                  |
+| `maxRetries`      | 3       | Retries after the first attempt                         |
+| `backoffBaseMs`   | 1000    | Exponential backoff base                                |
+| `backoffMaxMs`    | 30000   | Upper bound for a single wait (also caps `Retry-After`) |
+
+The helpers are exported for reuse:
+
+```typescript
+import { fetchWithRetry, RequestPacer, resolveRateLimit } from 'stripe-loaders-core';
+
+const pacer = new RequestPacer(resolveRateLimit({ requestDelayMs: 2000 }));
+for (const url of urls) {
+  await pacer.wait(); // no wait before the first request
+  const response = await fetchWithRetry(url); // returns the final response, including 4xx
+}
+```
 
 ### Logger Interface
 

@@ -1,8 +1,13 @@
-import { SitemapProcessor } from 'stripe-loaders-core';
+import { SitemapProcessor, fetchWithRetry, RequestPacer } from 'stripe-loaders-core';
 import { BaseDocumentLoader } from '@langchain/core/document_loaders/base';
 import { BaseDocumentTransformer, Document } from '@langchain/core/documents';
 import { NodeHtmlMarkdown } from 'node-html-markdown';
 import { extractBodyFromHTML } from './utils';
+import {
+  resolveLoaderOptions,
+  type ResolvedLoaderOptions,
+  type StripeLoaderOptions,
+} from './options';
 
 /**
  * Interface representing a Stripe documentation article
@@ -19,45 +24,81 @@ type StripeDocsArticle = {
  * Extracts content from Stripe.com pages and converts it to LangChain documents
  */
 export class StripeComDocumentLoader extends BaseDocumentLoader {
-  constructor(private readonly debug: boolean = false) {
+  private readonly options: ResolvedLoaderOptions;
+
+  /**
+   * @param options Loader options, or a boolean to enable debug logging (legacy signature)
+   */
+  constructor(options?: boolean | StripeLoaderOptions) {
     super();
+    this.options = resolveLoaderOptions(options);
   }
+
   /**
    * Fetches URLs from the Stripe.com sitemap
    * @param {string} resource Optional resource path to filter URLs
    * @returns {Promise<string[]>} Array of URLs from the sitemap
    */
   protected async fetchURLsFromSitemap(resource?: string) {
-    const documentUrls = await new SitemapProcessor({
-      debug: this.debug,
+    return new SitemapProcessor({
+      debug: this.options.debug,
+      logger: this.options.logger,
+      rateLimit: this.options.rateLimit,
+      fetch: this.options.fetch,
+      sleep: this.options.sleep,
     }).fetchAndProcessSitemapIndex(
       'https://stripe.com/sitemap/sitemap.xml',
       ['https://stripe.com/', resource].filter(Boolean).join('')
     );
-    return [documentUrls[0], documentUrls[1]];
   }
 
   /**
    * Fetches article content from a list of URLs
    * @param {string[]} urls Array of URLs to fetch content from
-   * @param {string} locale Optional locale for the content
+   * @param {string} locale Locale for the content
    * @returns {Promise<StripeDocsArticle[]>} Array of article objects
    */
   private async fetchArticlesFromURLs(
     urls: string[],
-    locale?: string
+    locale: string
   ): Promise<StripeDocsArticle[]> {
+    const { logger } = this.options;
+    const pacer = new RequestPacer(this.options.rateLimit, this.options.sleep);
     const articles: StripeDocsArticle[] = [];
-    for await (const docsUrl of urls) {
-      const response = await fetch(`${docsUrl}?locale=${locale}`);
-      const html = await response.text();
-      const rawArticles = extractBodyFromHTML(html);
-      const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/);
-      const descMatch = html.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"[^>]*>/);
 
-      const title = titleMatch ? titleMatch[1].trim() : 'Unknown';
-      const description = descMatch ? descMatch[1].trim() : 'No description';
-      articles.push(...rawArticles.map(content => ({ url: docsUrl, content, title, description })));
+    for (const pageUrl of urls) {
+      const requestUrl = `${pageUrl}?locale=${locale}`;
+      try {
+        await pacer.wait();
+        logger.log(`Fetching ${requestUrl}`);
+        const response = await fetchWithRetry(requestUrl, undefined, {
+          rateLimit: this.options.rateLimit,
+          fetch: this.options.fetch,
+          sleep: this.options.sleep,
+          onRetry: ({ attempt, waitMs, reason }) =>
+            logger.warn(`Retrying ${requestUrl} (attempt ${attempt}, ${reason}) in ${waitMs}ms`),
+        });
+
+        // Skip if HTTP status code is 400 or higher
+        if (response.status >= 400) {
+          logger.warn(`Skipping ${pageUrl} - HTTP status: ${response.status}`);
+          continue;
+        }
+
+        const html = await response.text();
+        const rawArticles = extractBodyFromHTML(html, logger);
+        const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/);
+        const descMatch = html.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"[^>]*>/);
+
+        const title = titleMatch ? titleMatch[1].trim() : 'Unknown';
+        const description = descMatch ? descMatch[1].trim() : 'No description';
+        articles.push(
+          ...rawArticles.map(content => ({ url: pageUrl, content, title, description }))
+        );
+      } catch (error) {
+        logger.error(`Error fetching ${pageUrl}: ${error}`);
+        continue;
+      }
     }
     return articles;
   }
@@ -65,16 +106,15 @@ export class StripeComDocumentLoader extends BaseDocumentLoader {
   /**
    * Fetches articles from the sitemap
    * @param {string} resource Optional resource path to filter URLs
-   * @param {string} locale Optional locale for the content
+   * @param {string} locale Locale for the content
    * @returns {Promise<StripeDocsArticle[]>} Array of article objects
    */
   private async fetchArticlesFromSitemap(
-    resource?: string,
-    locale?: string
+    resource: string | undefined,
+    locale: string
   ): Promise<StripeDocsArticle[]> {
     const documentUrls = await this.fetchURLsFromSitemap(resource);
-    const articles = await this.fetchArticlesFromURLs(documentUrls, locale);
-    return articles;
+    return this.fetchArticlesFromURLs(documentUrls, locale);
   }
 
   /**
@@ -116,17 +156,16 @@ export class StripeComDocumentLoader extends BaseDocumentLoader {
     // Use NodeHtmlMarkdown to convert HTML to Markdown
     const nhm = new NodeHtmlMarkdown();
 
-    const documents = articles.map(article => {
-      const markdownContent = nhm.translate(article.content);
-      return new Document({
-        pageContent: markdownContent,
-        metadata: {
-          source: article.url,
-          title: article.title,
-          description: article.description,
-        },
-      });
-    });
-    return documents;
+    return articles.map(
+      article =>
+        new Document({
+          pageContent: nhm.translate(article.content),
+          metadata: {
+            source: article.url,
+            title: article.title,
+            description: article.description,
+          },
+        })
+    );
   }
 }

@@ -40,9 +40,40 @@ const customDocuments = await loader.load({
   excludeResources: ['connect/account-balances'],
 });
 
+// Fetch the Markdown version that docs.stripe.com serves at `<page>.md`
+// (no HTML extraction; titles come without the " | Stripe Documentation" suffix)
+const markdownDocuments = await loader.load({
+  locale: 'ja-JP',
+  resource: 'payments',
+  format: 'markdown',
+});
+
 // Use the documents with your LangChain application
 console.log(`Loaded ${documents.length} documents`);
 ```
+
+### Options: rate limiting, logging, and format
+
+Requests are sent one at a time with a delay between them, and HTTP 429 / 5xx responses are
+retried with exponential backoff (honouring `Retry-After`). A full sitemap contains thousands of
+pages, so narrow it down with `resource` or `urls` where you can.
+
+```typescript
+const loader = new StripeDocsDocumentLoader({
+  format: 'markdown', // default format for load(); 'html' when omitted
+  debug: true, // print log / warn messages with the default console logger
+  logger: myLogger, // any object with log / warn / error; defaults to console
+  rateLimit: {
+    requestDelayMs: 1000, // delay between requests (default 1000)
+    requestJitterMs: 500, // random variation, ±half of this value (default 500)
+    maxRetries: 3, // retries for 429 / 5xx and network errors (default 3)
+    backoffBaseMs: 1000, // exponential backoff base (default 1000)
+    backoffMaxMs: 30000, // upper bound for a single wait (default 30000)
+  },
+});
+```
+
+`new StripeDocsDocumentLoader(true)` (debug only) is still supported.
 
 ### Loading Content from Stripe.com Website
 
@@ -76,14 +107,16 @@ Document loader for Stripe's official documentation (docs.stripe.com).
 **Constructor**
 
 ```typescript
-constructor(debug: boolean = false)
+constructor(options?: boolean | StripeDocsLoaderOptions)
 ```
 
-- `debug`: Enable debug logging
+- `options.format`: `'html'` (default) or `'markdown'`
+- `options.debug`, `options.logger`, `options.rateLimit`, `options.fetch`, `options.sleep`: see "Options" above
+- Passing a boolean sets `debug` (legacy signature)
 
 **Methods**
 
-- `load(locale: string = 'en-US'): Promise<Document[]>` - Load documents from Stripe Docs with the specified locale
+- `load(options?: { locale?: string; urls?: string[]; resource?: string; excludeResources?: string[]; format?: 'html' | 'markdown' }): Promise<Document[]>` - Load documents from Stripe Docs. `locale` defaults to `en-US`
 
 ### StripeComDocumentLoader
 
@@ -92,21 +125,22 @@ Document loader for Stripe's main website (stripe.com).
 **Constructor**
 
 ```typescript
-constructor(debug: boolean = false)
+constructor(options?: boolean | StripeLoaderOptions)
 ```
 
-- `debug`: Enable debug logging
+- `options.debug`, `options.logger`, `options.rateLimit`, `options.fetch`, `options.sleep`: see "Options" above
+- Passing a boolean sets `debug` (legacy signature)
 
 **Methods**
 
-- `load(options?: { resource?: string; locale?: string; urls?: string[] }): Promise<Document[]>` - Load documents from Stripe.com with optional filtering
+- `load(options?: { resource?: string; locale?: string; urls?: string[] }): Promise<Document[]>` - Load documents from Stripe.com with optional filtering. Pages that return HTTP 400 or higher are skipped
 
 ## How It Works
 
 1. The loaders fetch URLs from Stripe's sitemaps
-2. HTML content is downloaded from each URL
-3. Relevant content is extracted using regex patterns
-4. HTML is converted to Markdown using Turndown
+2. Each page is downloaded one at a time, with a delay between requests and retries on 429 / 5xx
+3. With `format: 'html'`, relevant content is extracted using regex patterns and converted to Markdown using node-html-markdown
+4. With `format: 'markdown'` (docs.stripe.com only), the `<page>.md` Markdown is used as-is
 5. Content is wrapped in LangChain Document objects with metadata
 
 ## Dependencies
