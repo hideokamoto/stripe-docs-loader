@@ -142,4 +142,27 @@ describe('StripeChangelogDocumentLoader', () => {
     );
     expect(docs[1].pageContent).toContain('- Breaking change: Yes');
   });
+
+  it('リンクの無いエントリは source を changelog のページにし、要約に Details を書かない', async () => {
+    const loader = new StripeChangelogDocumentLoader({
+      fetch: fakeFetch(),
+      rateLimit: noDelay,
+      logger: silentLogger(),
+    });
+
+    const doc = (await loader.load()).find(doc => doc.metadata.title === 'No detail page')!;
+
+    expect(doc.metadata.source).toBe('https://docs.stripe.com/changelog');
+    expect(doc.pageContent).toBe(
+      [
+        '# No detail page',
+        '',
+        '- Version: 2026-03-25.dahlia',
+        '- Release: Dahlia',
+        '- Category: Billing',
+        '- Affected products: Billing',
+        '- Breaking change: No',
+      ].join('\n')
+    );
+  });
 });

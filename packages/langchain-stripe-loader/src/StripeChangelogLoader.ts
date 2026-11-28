@@ -28,7 +28,7 @@ export interface StripeChangelogLoadOptions {
 
 function entryMetadata(entry: StripeChangelogEntry) {
   return {
-    source: entry.link,
+    source: entry.link || 'https://docs.stripe.com/changelog',
     title: entry.title,
     version: entry.version,
     date: entry.date,
@@ -49,7 +49,7 @@ function entrySummary(entry: StripeChangelogEntry): string {
     `- Category: ${entry.category}`,
     `- Affected products: ${entry.affectedProducts.join(', ')}`,
     `- Breaking change: ${entry.isBreakingChange ? 'Yes' : 'No'}`,
-    `- Details: ${entry.link}`,
+    ...(entry.link ? [`- Details: ${entry.link}`] : []),
   ].join('\n');
 }
 
