@@ -377,4 +377,18 @@ Preview text only.
       'Removes a parameter',
     ]);
   });
+
+  it('リンク文字列の前後の空白はタイトルに含めず、空白だけならエントリにしない', () => {
+    const markdown = [
+      '## 2026-11-18.endive',
+      '| Title | Affected Products | Breaking change? | Category |',
+      '| --- | --- | --- | --- |',
+      '| [ Adds PayPay ](https://docs.stripe.com/changelog/endive/2026-11-18/paypay.md) | Connect | Non-breaking | api |',
+      '| [ ](https://docs.stripe.com/changelog/endive/2026-11-18/blank.md) | Connect | Non-breaking | api |',
+    ].join('\n');
+
+    expect(parseStripeChangelog(markdown)[0].entries.map(entry => entry.title)).toEqual([
+      'Adds PayPay',
+    ]);
+  });
 });

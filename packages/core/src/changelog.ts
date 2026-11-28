@@ -107,7 +107,7 @@ export function parseStripeChangelog(
 
     const [titleCell, productsCell, breakingCell, typeCell] = cells;
     const linkMatch = titleCell.match(/\[([^\]]+)\]\(([^)]+)\)/);
-    const title = linkMatch ? linkMatch[1] : titleCell;
+    const title = (linkMatch ? linkMatch[1] : titleCell).trim();
     if (!title) {
       continue;
     }
