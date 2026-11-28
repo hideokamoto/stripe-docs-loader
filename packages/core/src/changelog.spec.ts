@@ -65,4 +65,21 @@ describe('parseStripeChangelog', () => {
       'https://example.test/docs/changelog/endive/2026-11-18/path.md',
     ]);
   });
+
+  it('リンクの無い行は、セルの文字列をタイトルにしてリンクを空文字にする', () => {
+    const markdown = `## 2011-06-21
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| Errors now produce exceptions | All products | Breaking | api |
+| [Link target is blank]( ) | All products | Breaking | api |
+`;
+
+    expect(
+      parseStripeChangelog(markdown)[0].entries.map(({ title, link }) => ({ title, link }))
+    ).toEqual([
+      { title: 'Errors now produce exceptions', link: '' },
+      { title: 'Link target is blank', link: '' },
+    ]);
+  });
 });

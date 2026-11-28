@@ -72,12 +72,13 @@ export function parseStripeChangelog(
     }
 
     const [titleCell, productsCell, breakingCell, typeCell] = cells;
-    const [, title, link] = titleCell.match(/\[([^\]]+)\]\(([^)]+)\)/)!;
+    const linkMatch = titleCell.match(/\[([^\]]+)\]\(([^)]+)\)/);
+    const link = linkMatch ? linkMatch[2].trim() : '';
     current.entries.push({
       version: current.version,
       date: current.date,
-      title,
-      link: new URL(link, baseUrl).toString(),
+      title: linkMatch ? linkMatch[1] : titleCell,
+      link: link ? new URL(link, baseUrl).toString() : '',
       affectedProducts: productsCell.split(',').map(product => product.trim()),
       isBreakingChange: breakingCell === 'Breaking',
       changeType: typeCell,
