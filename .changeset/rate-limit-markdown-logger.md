@@ -1,0 +1,14 @@
+---
+'stripe-loaders-core': minor
+'langchain-stripe-loader': minor
+---
+
+Respectful fetching, Markdown loading, and logger injection.
+
+- Fix: `StripeComDocumentLoader` loaded only the first two URLs of the sitemap. It now loads every URL (use `resource` to narrow the set), and skips pages that return HTTP 400 or higher instead of indexing the error page.
+- New: `StripeDocsDocumentLoader` accepts `format: 'markdown'` (constructor or `load()`) to fetch the Markdown version that docs.stripe.com serves at `<page>.md`. The default stays `'html'`.
+- New: requests are sent one at a time with a 1s (±250ms) delay between them, and HTTP 429 / 5xx responses and network errors are retried up to 3 times with exponential backoff that honours `Retry-After`. Configure it with the `rateLimit` option; `stripe-loaders-core` exports `fetchWithRetry`, `RequestPacer`, and the related helpers.
+- New: loaders accept `logger` (and `fetch` / `sleep` for tests). The default logger is `console`; `log` and `warn` are printed only when `debug` is true. Previously "Fetching ..." lines were always printed.
+- Fix: `baseUrl` is escaped before it is used in the sitemap regular expression, so `.` no longer matches any character.
+- The legacy `new StripeDocsDocumentLoader(true)` debug signature still works.
+- Packaging: build with tsup and ship separate type declarations for ESM (`index.d.ts`) and CommonJS (`index.d.cts`), so the types resolve under `node16` / `nodenext` from both `import` and `require` (checked with `@arethetypeswrong/cli` and `publint`). Dependencies are no longer bundled into `dist`. The entry files are now `dist/index.js` / `dist/index.cjs`; import through the package name, which goes through `exports`.

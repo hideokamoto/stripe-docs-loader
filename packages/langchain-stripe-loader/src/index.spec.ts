@@ -4,8 +4,9 @@ import { SitemapProcessor } from 'stripe-loaders-core';
 import { _isBaseDocumentLoader } from '@langchain/core/indexing';
 
 // SitemapProcessorをモック
-vi.mock('stripe-loaders-core', () => {
+vi.mock('stripe-loaders-core', async importOriginal => {
   return {
+    ...(await importOriginal<typeof import('stripe-loaders-core')>()),
     SitemapProcessor: vi.fn().mockImplementation(() => {
       return {
         fetchAndProcessSitemap: vi.fn().mockResolvedValue(['https://docs.stripe.com/test']),
@@ -63,7 +64,9 @@ describe('StripeDocsDocumentLoader', () => {
         `),
       });
 
-      const loader = new StripeDocsDocumentLoader();
+      const loader = new StripeDocsDocumentLoader({
+        rateLimit: { requestDelayMs: 0, requestJitterMs: 0 },
+      });
       const documents = await loader.load();
 
       // 期待する結果
@@ -135,7 +138,9 @@ describe('StripeDocsDocumentLoader', () => {
           })
         );
 
-      const loader = new StripeDocsDocumentLoader();
+      const loader = new StripeDocsDocumentLoader({
+        rateLimit: { requestDelayMs: 0, requestJitterMs: 0 },
+      });
       const documents = await loader.load();
 
       // 404ページはスキップされるため、有効なページからのドキュメントのみが含まれる

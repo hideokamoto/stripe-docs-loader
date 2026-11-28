@@ -1,12 +1,17 @@
+import { ConsoleLogger, type Logger } from 'stripe-loaders-core';
+
+const defaultLogger: Logger = new ConsoleLogger(false);
+
 /**
  * Extracts the body tag and its contents from an HTML string
  * @param {string} htmlString - The HTML string to extract from
+ * @param {Logger} logger - Logger for diagnostic messages
  * @returns {string[]} Array of extracted body contents
  */
-export function extractBodyFromHTML(htmlString: string) {
+export function extractBodyFromHTML(htmlString: string, logger: Logger = defaultLogger) {
   try {
     if (!htmlString) {
-      console.log('Input HTML is null or undefined');
+      logger.log('Input HTML is null or undefined');
       return [];
     }
 
@@ -23,13 +28,13 @@ export function extractBodyFromHTML(htmlString: string) {
     }
 
     if (matches.length === 0) {
-      console.log('No body tags found');
+      logger.log('No body tags found');
       return [];
     }
 
     return matches;
   } catch (error) {
-    console.error('An error occurred:', error);
+    logger.error(`An error occurred: ${error}`);
     return [];
   }
 }
@@ -37,13 +42,14 @@ export function extractBodyFromHTML(htmlString: string) {
 /**
  * Extracts article tags and their contents from an HTML string
  * @param {string} htmlString - The HTML string to extract from
+ * @param {Logger} logger - Logger for diagnostic messages
  * @returns {string[]} Array of extracted article contents
  */
-export function extractArticleFromHTML(htmlString: string) {
+export function extractArticleFromHTML(htmlString: string, logger: Logger = defaultLogger) {
   try {
     // Return empty array if input is null or undefined
     if (!htmlString) {
-      console.log('Input HTML is null or undefined');
+      logger.log('Input HTML is null or undefined');
       return [];
     }
 
@@ -75,7 +81,7 @@ export function extractArticleFromHTML(htmlString: string) {
       const mainContentMatch = mainContentRegex.exec(htmlString);
 
       if (mainContentMatch && mainContentMatch[2]) {
-        console.log('Found element with main-content ID');
+        logger.log('Found element with main-content ID');
 
         // Look for div tags with Content-article class
         const contentArticleRegex =
@@ -83,7 +89,7 @@ export function extractArticleFromHTML(htmlString: string) {
         const contentArticleMatch = contentArticleRegex.exec(mainContentMatch[2]);
 
         if (contentArticleMatch && contentArticleMatch[1]) {
-          console.log('Found content with Content-article class');
+          logger.log('Found content with Content-article class');
           articles.push(contentArticleMatch[1].trim());
           return true;
         }
@@ -94,13 +100,13 @@ export function extractArticleFromHTML(htmlString: string) {
         const documentMatch = documentRegex.exec(mainContentMatch[2]);
 
         if (documentMatch && documentMatch[1]) {
-          console.log('Found content with Document class');
+          logger.log('Found content with Document class');
           articles.push(documentMatch[1].trim());
           return true;
         }
 
         // Use all content within main-content
-        console.log('Using all content within main-content');
+        logger.log('Using all content within main-content');
         articles.push(mainContentMatch[2].trim());
         return true;
       }
@@ -121,7 +127,7 @@ export function extractArticleFromHTML(htmlString: string) {
         const contentArticleMatch = contentArticleRegex.exec(bodyMatch[1]);
 
         if (contentArticleMatch && contentArticleMatch[1]) {
-          console.log('Found content with Content-article class in body');
+          logger.log('Found content with Content-article class in body');
           articles.push(contentArticleMatch[1].trim());
           return true;
         }
@@ -132,28 +138,80 @@ export function extractArticleFromHTML(htmlString: string) {
         const documentMatch = documentRegex.exec(bodyMatch[1]);
 
         if (documentMatch && documentMatch[1]) {
-          console.log('Found content with Document class in body');
+          logger.log('Found content with Document class in body');
           articles.push(documentMatch[1].trim());
           return true;
         }
       }
 
-      console.log('No specific content container found');
+      logger.log('No specific content container found');
       return false;
     };
 
     // Try processing in sequence
     if (!processArticleTags()) {
-      console.log('No article tags found, trying to find main-content');
+      logger.log('No article tags found, trying to find main-content');
       if (!processMainContent()) {
-        console.log('No main-content found, trying to find body content');
+        logger.log('No main-content found, trying to find body content');
         processBody();
       }
     }
 
     return articles;
   } catch (error) {
-    console.error('Error extracting article from HTML:', error);
+    logger.error(`Error extracting article from HTML: ${error}`);
     return [];
   }
+}
+
+/**
+ * Builds the URL of the Markdown version of a docs.stripe.com page
+ * (e.g. `https://docs.stripe.com/payments/checkout` -> `https://docs.stripe.com/payments/checkout.md?locale=ja-JP`).
+ * @param {string} pageUrl - The page URL from the sitemap
+ * @param {string} locale - Locale for the content
+ * @returns {string} The Markdown URL
+ */
+export function toMarkdownUrl(pageUrl: string, locale: string): string {
+  const url = new URL(pageUrl);
+  const path = url.pathname.replace(/\/+$/, '');
+  url.pathname = path.endsWith('.md') ? path : `${path || ''}.md`;
+  url.hash = '';
+  url.searchParams.set('locale', locale);
+  return url.toString();
+}
+
+/**
+ * Extracts the title (first level-1 heading) and description (first paragraph after it)
+ * from a Markdown document.
+ * @param {string} markdown - The Markdown content
+ * @returns {{ title: string; description: string }} Title and description
+ */
+export function parseMarkdownDocument(markdown: string): { title: string; description: string } {
+  const lines = (markdown ?? '').replace(/\r\n?/g, '\n').split('\n');
+  let title = 'Unknown';
+  let description = 'No description';
+  let index = lines.findIndex(line => /^#\s+\S/.test(line));
+
+  if (index === -1) {
+    return { title, description };
+  }
+  title = lines[index].replace(/^#\s+/, '').trim();
+
+  const paragraph: string[] = [];
+  for (index += 1; index < lines.length; index++) {
+    const line = lines[index].trim();
+    if (line === '') {
+      if (paragraph.length > 0) break;
+      continue;
+    }
+    if (/^(#|```|[-*+]\s|\d+\.\s|>|\||<)/.test(line)) {
+      if (paragraph.length > 0) break;
+      continue;
+    }
+    paragraph.push(line);
+  }
+  if (paragraph.length > 0) {
+    description = paragraph.join(' ');
+  }
+  return { title, description };
 }
