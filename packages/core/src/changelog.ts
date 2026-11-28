@@ -38,6 +38,8 @@ export interface StripeChangelogVersion {
   entries: StripeChangelogEntry[];
 }
 
+const HEADING = /^(#{1,3})\s+(.+)$/;
+
 function absoluteLink(link: string, baseUrl: string): string {
   try {
     return new URL(link, baseUrl).toString();
@@ -57,37 +59,30 @@ export function parseStripeChangelog(
   markdown: string,
   baseUrl: string = 'https://docs.stripe.com/'
 ): StripeChangelogVersion[] {
+  const lines = markdown.split(/\r\n?|\n/);
+  // The first level-1 heading is the document title ("Changelog" / "変更ログ").
+  const titleIndex = lines.findIndex(line => line.match(HEADING)?.[1] === '#');
   const versions: StripeChangelogVersion[] = [];
   let release: string | undefined;
   let current: StripeChangelogVersion | undefined;
   let category: string | undefined;
-  let seenTitle = false;
 
-  for (const line of markdown.split(/\r\n?|\n/)) {
-    const h1 = line.match(/^#\s+(.+)$/);
-    if (h1) {
-      // The first level-1 heading is the document title ("Changelog" / "変更ログ").
-      if (seenTitle) {
-        release = h1[1].trim();
+  for (const [index, line] of lines.entries()) {
+    const heading = line.match(HEADING);
+    if (heading) {
+      const [, level, text] = heading;
+      const name = text.trim();
+      if (level === '###') {
+        category = name;
+      } else if (level === '##') {
+        const date = name.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? '';
+        current = { release, version: name, date, entries: [] };
+        versions.push(current);
+        category = undefined;
+      } else if (index !== titleIndex) {
+        release = name;
         current = undefined;
       }
-      seenTitle = true;
-      continue;
-    }
-
-    const h2 = line.match(/^##\s+(.+)$/);
-    if (h2) {
-      const version = h2[1].trim();
-      const date = version.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? '';
-      current = { release, version, date, entries: [] };
-      versions.push(current);
-      category = undefined;
-      continue;
-    }
-
-    const h3 = line.match(/^###\s+(.+)$/);
-    if (h3) {
-      category = h3[1].trim();
       continue;
     }
 
