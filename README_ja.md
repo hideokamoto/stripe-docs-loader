@@ -38,7 +38,7 @@ StripeのドキュメントとウェブサイトコンテンツのためのLangC
 ### 依存関係のインストール
 
 ```bash
-npm install
+pnpm install
 ```
 
 ### 開発モード
@@ -46,7 +46,7 @@ npm install
 すべてのパッケージを監視モードでビルドします：
 
 ```bash
-npm run dev
+pnpm run dev
 ```
 
 ### ビルド
@@ -54,7 +54,7 @@ npm run dev
 すべてのパッケージをビルドします：
 
 ```bash
-npm run build
+pnpm run build
 ```
 
 ### テスト
@@ -62,7 +62,7 @@ npm run build
 すべてのパッケージのテストを実行します：
 
 ```bash
-npm test
+pnpm test
 ```
 
 ### クリーンアップ
@@ -70,8 +70,15 @@ npm test
 ビルド成果物を削除します：
 
 ```bash
-npm run clean
+pnpm run clean
 ```
+
+### リリース
+
+リリースは CircleCI 上の [Changesets](https://github.com/changesets/changesets) で自動化されています（npm Trusted Publishing。長期の npm トークンは使いません）。
+
+1. `pnpm changeset` を実行し、生成された `.changeset/*.md` を PR に含めます。
+2. PR を `main` にマージします。CircleCI が版上げ・CHANGELOG 更新・バージョンコミットとタグの push を行い、変更のあったパッケージを npm に公開します。
 
 ## 使用例
 

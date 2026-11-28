@@ -33,13 +33,13 @@
   "description": "Core library for Stripe loaders",
   "repository": {
     "type": "git",
-    "url": "https://github.com/wpkyoto/stripe-docs-loader",
+    "url": "https://github.com/hideokamoto/stripe-docs-loader",
     "directory": "packages/core"
   },
   "bugs": {
-    "url": "https://github.com/wpkyoto/stripe-docs-loader/issues"
+    "url": "https://github.com/hideokamoto/stripe-docs-loader/issues"
   },
-  "homepage": "https://github.com/wpkyoto/stripe-docs-loader/tree/main/packages/core#readme",
+  "homepage": "https://github.com/hideokamoto/stripe-docs-loader/tree/main/packages/core#readme",
   "publishConfig": {
     "access": "public"
   }

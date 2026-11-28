@@ -38,7 +38,7 @@ A LangChain document loader for Stripe documentation and website content. This p
 ### Installing Dependencies
 
 ```bash
-npm install
+pnpm install
 ```
 
 ### Development Mode
@@ -46,7 +46,7 @@ npm install
 Build all packages in watch mode:
 
 ```bash
-npm run dev
+pnpm run dev
 ```
 
 ### Build
@@ -54,7 +54,7 @@ npm run dev
 Build all packages:
 
 ```bash
-npm run build
+pnpm run build
 ```
 
 ### Test
@@ -62,7 +62,7 @@ npm run build
 Run tests for all packages:
 
 ```bash
-npm test
+pnpm test
 ```
 
 ### Cleanup
@@ -70,8 +70,15 @@ npm test
 Remove build artifacts:
 
 ```bash
-npm run clean
+pnpm run clean
 ```
+
+### Releasing
+
+Releases are automated with [Changesets](https://github.com/changesets/changesets) on CircleCI (npm Trusted Publishing, no long-lived npm token).
+
+1. Run `pnpm changeset` and commit the generated `.changeset/*.md` with your PR.
+2. Merge the PR to `main`. CircleCI bumps versions, updates the changelogs, pushes the version commit and git tags, and publishes the changed packages to npm.
 
 ## Usage Examples
 
