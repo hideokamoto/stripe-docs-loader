@@ -1,6 +1,7 @@
 import { fetchStripeChangelog, type StripeChangelogEntry } from 'stripe-loaders-core';
 import { BaseDocumentLoader } from '@langchain/core/document_loaders/base';
 import { Document } from '@langchain/core/documents';
+import { toMarkdownUrl } from './utils';
 import {
   resolveLoaderOptions,
   type ResolvedLoaderOptions,
@@ -105,9 +106,26 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
    * to the changelog row summary (and `metadata.detailsFetched` is false).
    */
   async load(options: StripeChangelogLoadOptions = {}): Promise<Document[]> {
+    const locale = options.locale ?? 'en-US';
     const entries = await this.fetchEntries(options);
-    return entries.map(
-      entry => new Document({ pageContent: entrySummary(entry), metadata: entryMetadata(entry) })
-    );
+
+    if (!options.includeDetails) {
+      return entries.map(
+        entry => new Document({ pageContent: entrySummary(entry), metadata: entryMetadata(entry) })
+      );
+    }
+
+    const doFetch = this.options.fetch ?? fetch;
+    const documents: Document[] = [];
+    for (const entry of entries) {
+      const response = await doFetch(toMarkdownUrl(entry.link, locale));
+      documents.push(
+        new Document({
+          pageContent: (await response.text()).trim(),
+          metadata: { ...entryMetadata(entry), detailsFetched: true },
+        })
+      );
+    }
+    return documents;
   }
 }

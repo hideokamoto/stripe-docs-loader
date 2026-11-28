@@ -263,4 +263,36 @@ describe('StripeChangelogDocumentLoader', () => {
       expect(await titles({ limit: -1 })).toEqual([]);
     });
   });
+
+  describe('includeDetails', () => {
+    it('各エントリの詳細ページの Markdown を locale 付きで取得して本文にする', async () => {
+      const fetch = fakeFetch();
+      const loader = new StripeChangelogDocumentLoader({
+        fetch,
+        rateLimit: noDelay,
+        logger: silentLogger(),
+      });
+
+      const docs = await loader.load({
+        includeDetails: true,
+        locale: 'ja-JP',
+        releases: ['Endive'],
+      });
+
+      expect(fetch.mock.calls.map(call => call[0])).toEqual([
+        'https://docs.stripe.com/changelog.md?locale=ja-JP',
+        'https://docs.stripe.com/changelog/endive/2026-11-18/paypay.md?locale=ja-JP',
+        'https://docs.stripe.com/changelog/endive/2026-11-18/remove.md?locale=ja-JP',
+      ]);
+      expect(docs.map(doc => doc.pageContent)).toEqual([
+        '# Detail of /changelog/endive/2026-11-18/paypay.md\n\nBody',
+        '# Detail of /changelog/endive/2026-11-18/remove.md\n\nBody',
+      ]);
+      expect(docs[0].metadata).toMatchObject({
+        source: 'https://docs.stripe.com/changelog/endive/2026-11-18/paypay.md',
+        title: 'Adds PayPay',
+        detailsFetched: true,
+      });
+    });
+  });
 });
