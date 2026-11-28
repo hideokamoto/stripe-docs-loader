@@ -77,7 +77,7 @@ export function parseStripeChangelog(
       version: current.version,
       date: current.date,
       title,
-      link,
+      link: new URL(link, baseUrl).toString(),
       affectedProducts: productsCell.split(',').map(product => product.trim()),
       isBreakingChange: breakingCell === 'Breaking',
       changeType: typeCell,

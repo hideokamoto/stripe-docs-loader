@@ -44,4 +44,25 @@ describe('parseStripeChangelog', () => {
       },
     ]);
   });
+
+  it('相対リンクは baseUrl（既定は https://docs.stripe.com/）を基準に絶対 URL にする', () => {
+    const markdown = `## 2026-11-18.endive
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| [Root relative](/changelog/endive/2026-11-18/root.md) | Payments | Breaking | api |
+| [Path relative](changelog/endive/2026-11-18/path.md) | Payments | Breaking | api |
+`;
+    const links = (base?: string) =>
+      parseStripeChangelog(markdown, base)[0].entries.map(entry => entry.link);
+
+    expect(links()).toEqual([
+      'https://docs.stripe.com/changelog/endive/2026-11-18/root.md',
+      'https://docs.stripe.com/changelog/endive/2026-11-18/path.md',
+    ]);
+    expect(links('https://example.test/docs/changelog.md?locale=ja-JP')).toEqual([
+      'https://example.test/changelog/endive/2026-11-18/root.md',
+      'https://example.test/docs/changelog/endive/2026-11-18/path.md',
+    ]);
+  });
 });
