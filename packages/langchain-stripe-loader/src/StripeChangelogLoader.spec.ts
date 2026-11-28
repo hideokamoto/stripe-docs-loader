@@ -99,4 +99,47 @@ describe('StripeChangelogDocumentLoader', () => {
 
     await expect(loader.load()).rejects.toThrow('Failed to fetch Stripe changelog: 404');
   });
+
+  it('load はエントリごとに表の行の要約とメタデータを持つ Document を返す', async () => {
+    const fetch = fakeFetch();
+    const loader = new StripeChangelogDocumentLoader({
+      fetch,
+      rateLimit: noDelay,
+      logger: silentLogger(),
+    });
+
+    const docs = await loader.load();
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(docs.map(doc => doc.metadata.title)).toEqual([
+      'Adds PayPay',
+      'Removes a parameter',
+      'Changes invoices',
+      'No detail page',
+    ]);
+    expect(docs[0].metadata).toEqual({
+      source: 'https://docs.stripe.com/changelog/endive/2026-11-18/paypay.md',
+      title: 'Adds PayPay',
+      version: '2026-11-18.endive',
+      date: '2026-11-18',
+      release: 'Endive',
+      category: 'Payments',
+      affectedProducts: ['Connect', 'Payments'],
+      breaking: false,
+      changeType: 'api',
+    });
+    expect(docs[0].pageContent).toBe(
+      [
+        '# Adds PayPay',
+        '',
+        '- Version: 2026-11-18.endive',
+        '- Release: Endive',
+        '- Category: Payments',
+        '- Affected products: Connect, Payments',
+        '- Breaking change: No',
+        '- Details: https://docs.stripe.com/changelog/endive/2026-11-18/paypay.md',
+      ].join('\n')
+    );
+    expect(docs[1].pageContent).toContain('- Breaking change: Yes');
+  });
 });

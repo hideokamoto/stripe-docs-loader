@@ -26,6 +26,33 @@ export interface StripeChangelogLoadOptions {
   includeDetails?: boolean;
 }
 
+function entryMetadata(entry: StripeChangelogEntry) {
+  return {
+    source: entry.link,
+    title: entry.title,
+    version: entry.version,
+    date: entry.date,
+    release: entry.release,
+    category: entry.category,
+    affectedProducts: entry.affectedProducts,
+    breaking: entry.isBreakingChange,
+    changeType: entry.changeType,
+  };
+}
+
+function entrySummary(entry: StripeChangelogEntry): string {
+  return [
+    `# ${entry.title}`,
+    '',
+    `- Version: ${entry.version}`,
+    `- Release: ${entry.release}`,
+    `- Category: ${entry.category}`,
+    `- Affected products: ${entry.affectedProducts.join(', ')}`,
+    `- Breaking change: ${entry.isBreakingChange ? 'Yes' : 'No'}`,
+    `- Details: ${entry.link}`,
+  ].join('\n');
+}
+
 /**
  * Document loader for the Stripe API changelog (docs.stripe.com/changelog).
  * Each changelog entry becomes one LangChain document.
@@ -61,7 +88,9 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
    * to the changelog row summary (and `metadata.detailsFetched` is false).
    */
   async load(options: StripeChangelogLoadOptions = {}): Promise<Document[]> {
-    await this.fetchEntries(options);
-    return [];
+    const entries = await this.fetchEntries(options);
+    return entries.map(
+      entry => new Document({ pageContent: entrySummary(entry), metadata: entryMetadata(entry) })
+    );
   }
 }
