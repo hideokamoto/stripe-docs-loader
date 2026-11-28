@@ -1,7 +1,11 @@
-import { type StripeChangelogEntry } from 'stripe-loaders-core';
+import { fetchStripeChangelog, type StripeChangelogEntry } from 'stripe-loaders-core';
 import { BaseDocumentLoader } from '@langchain/core/document_loaders/base';
 import { Document } from '@langchain/core/documents';
-import { type StripeLoaderOptions } from './options';
+import {
+  resolveLoaderOptions,
+  type ResolvedLoaderOptions,
+  type StripeLoaderOptions,
+} from './options';
 
 export interface StripeChangelogLoadOptions {
   /** Locale for the changelog and detail pages (e.g. `ja-JP`). Defaults to `en-US`. */
@@ -27,18 +31,22 @@ export interface StripeChangelogLoadOptions {
  * Each changelog entry becomes one LangChain document.
  */
 export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
+  private readonly options: ResolvedLoaderOptions;
+
   /**
    * @param options Loader options, or a boolean to enable debug logging
    */
   constructor(options?: boolean | StripeLoaderOptions) {
     super();
+    this.options = resolveLoaderOptions(options);
   }
 
   /**
    * Fetches the changelog and returns the entries that match the filters (newest first).
    */
   async fetchEntries(options: StripeChangelogLoadOptions = {}): Promise<StripeChangelogEntry[]> {
-    throw new Error('not implemented');
+    const versions = await fetchStripeChangelog({ fetch: this.options.fetch });
+    return versions.flatMap(version => version.entries);
   }
 
   /**
