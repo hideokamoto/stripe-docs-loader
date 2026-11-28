@@ -463,4 +463,21 @@ describe('fetchStripeChangelog', () => {
     expect(versions.map(version => version.version)).toEqual(['2026-11-18.endive']);
     expect(versions[0].entries[0].title).toBe('Removes a parameter');
   });
+
+  it('url を指定するとその URL を取得し、相対リンクをその URL 基準で解決する', async () => {
+    const fetch = vi.fn(async (_url: string) => new Response(changelog));
+
+    const versions = await fetchStripeChangelog({
+      url: 'https://example.test/docs/changelog.md',
+      locale: 'ja-JP',
+      fetch,
+    });
+
+    expect(fetch.mock.calls.map(call => call[0])).toEqual([
+      'https://example.test/docs/changelog.md?locale=ja-JP',
+    ]);
+    expect(versions[0].entries[0].link).toBe(
+      'https://example.test/changelog/endive/2026-11-18/remove.md'
+    );
+  });
 });

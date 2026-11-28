@@ -144,7 +144,7 @@ export interface FetchStripeChangelogOptions {
 export function stripeChangelogUrl(
   options: Pick<FetchStripeChangelogOptions, 'locale' | 'url'> = {}
 ): string {
-  const url = new URL(STRIPE_CHANGELOG_URL);
+  const url = new URL(options.url ?? STRIPE_CHANGELOG_URL);
   if (options.locale) {
     url.searchParams.set('locale', options.locale);
   }
@@ -161,5 +161,5 @@ export async function fetchStripeChangelog(
   const url = stripeChangelogUrl(options);
   const doFetch = options.fetch ?? fetch;
   const response = await doFetch(url);
-  return parseStripeChangelog(await response.text());
+  return parseStripeChangelog(await response.text(), url);
 }
