@@ -45,7 +45,8 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
    * Fetches the changelog and returns the entries that match the filters (newest first).
    */
   async fetchEntries(options: StripeChangelogLoadOptions = {}): Promise<StripeChangelogEntry[]> {
-    const versions = await fetchStripeChangelog({ fetch: this.options.fetch });
+    const locale = options.locale ?? 'en-US';
+    const versions = await fetchStripeChangelog({ locale, fetch: this.options.fetch });
     return versions.flatMap(version => version.entries);
   }
 

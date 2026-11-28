@@ -53,4 +53,21 @@ describe('StripeChangelogDocumentLoader', () => {
       ['2026-03-25.dahlia', 'No detail page'],
     ]);
   });
+
+  it('既定では en-US の changelog を、locale を指定するとその言語の changelog を取得する', async () => {
+    const fetch = fakeFetch();
+    const loader = new StripeChangelogDocumentLoader({
+      fetch,
+      rateLimit: noDelay,
+      logger: silentLogger(),
+    });
+
+    await loader.fetchEntries();
+    await loader.fetchEntries({ locale: 'ja-JP' });
+
+    expect(fetch.mock.calls.map(call => call[0])).toEqual([
+      'https://docs.stripe.com/changelog.md?locale=en-US',
+      'https://docs.stripe.com/changelog.md?locale=ja-JP',
+    ]);
+  });
 });
