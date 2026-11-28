@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import type { Logger } from 'stripe-loaders-core';
 import { StripeComDocumentLoader } from './StripeComLoader';
 import { StripeDocsDocumentLoader } from './StripeDocsLoader';
-import { parseMarkdownDocument, toMarkdownUrl } from './utils';
+import { parseHtmlDocument, parseMarkdownDocument, toMarkdownUrl } from './utils';
 
 const noDelay = { requestDelayMs: 0, requestJitterMs: 0 };
 
@@ -265,6 +265,21 @@ describe('toMarkdownUrl', () => {
     expect(toMarkdownUrl('https://docs.stripe.com/a.md', 'en-US')).toBe(
       'https://docs.stripe.com/a.md?locale=en-US'
     );
+  });
+});
+
+describe('parseHtmlDocument', () => {
+  it('<title> をタイトル、meta description を説明にし、前後の空白を除く', () => {
+    expect(
+      parseHtmlDocument('<title> 決済 </title><meta name="description" content=" 説明 ">')
+    ).toEqual({ title: '決済', description: '説明' });
+  });
+
+  it('<title> も meta description も無いときは既定値を返す', () => {
+    expect(parseHtmlDocument('<p>本文だけ</p>')).toEqual({
+      title: 'Unknown',
+      description: 'No description',
+    });
   });
 });
 

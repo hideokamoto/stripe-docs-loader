@@ -2,8 +2,13 @@ import { SitemapProcessor } from 'stripe-loaders-core';
 import { BaseDocumentLoader } from '@langchain/core/document_loaders/base';
 import { BaseDocumentTransformer, Document } from '@langchain/core/documents';
 import { NodeHtmlMarkdown } from 'node-html-markdown';
-import { extractArticleFromHTML, parseMarkdownDocument, toMarkdownUrl } from './utils';
 import { fetchPages } from './fetch-pages';
+import {
+  extractArticleFromHTML,
+  parseHtmlDocument,
+  parseMarkdownDocument,
+  toMarkdownUrl,
+} from './utils';
 import { filterUrls } from './url-filter';
 import {
   resolveLoaderOptions,
@@ -35,17 +40,6 @@ export interface StripeDocsLoadOptions {
   /** Content format. Overrides the constructor option. */
   format?: StripeDocsContentFormat;
 }
-
-/**
- * Interface representing a Stripe documentation article
- */
-type StripeDocsArticle = {
-  url: string;
-  content: string;
-  title: string;
-  description: string;
-  format: StripeDocsContentFormat;
-};
 
 /**
  * Document loader for Stripe Docs website content
@@ -101,41 +95,36 @@ export class StripeDocsDocumentLoader extends BaseDocumentLoader {
     const format = options?.format ?? this.format;
     const documentUrls =
       urls || filterUrls(await this.fetchURLsFromSitemap(), resource, excludeResources);
+
+    if (format === 'markdown') {
+      return fetchPages(
+        documentUrls,
+        docsUrl => toMarkdownUrl(docsUrl, locale),
+        (markdown, source) => [
+          new Document({
+            pageContent: markdown.trim(),
+            metadata: { source, ...parseMarkdownDocument(markdown) },
+          }),
+        ],
+        this.options
+      );
+    }
+
     const articles = await fetchPages(
       documentUrls,
-      docsUrl =>
-        format === 'markdown' ? toMarkdownUrl(docsUrl, locale) : `${docsUrl}?locale=${locale}`,
-      (body, docsUrl): StripeDocsArticle[] => {
-        if (format === 'markdown') {
-          const { title, description } = parseMarkdownDocument(body);
-          return [{ url: docsUrl, content: body.trim(), title, description, format }];
-        }
-
-        const extracted = extractArticleFromHTML(body, this.options.logger);
-        const titleMatch = body.match(/<title[^>]*>([^<]+)<\/title>/);
-        const descMatch = body.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"[^>]*>/);
-
-        const title = titleMatch ? titleMatch[1].trim() : 'Unknown';
-        const description = descMatch ? descMatch[1].trim() : 'No description';
-        return extracted.map(content => ({ url: docsUrl, content, title, description, format }));
+      docsUrl => `${docsUrl}?locale=${locale}`,
+      (html, source) => {
+        const { title, description } = parseHtmlDocument(html);
+        return extractArticleFromHTML(html, this.options.logger).map(content => ({
+          content,
+          metadata: { source, title, description },
+        }));
       },
       this.options
     );
-
-    // HTML content is converted to Markdown; Markdown content is used as-is
     const nhm = new NodeHtmlMarkdown();
-
     return articles.map(
-      article =>
-        new Document({
-          pageContent:
-            article.format === 'markdown' ? article.content : nhm.translate(article.content),
-          metadata: {
-            source: article.url,
-            title: article.title,
-            description: article.description,
-          },
-        })
+      ({ content, metadata }) => new Document({ pageContent: nhm.translate(content), metadata })
     );
   }
 }

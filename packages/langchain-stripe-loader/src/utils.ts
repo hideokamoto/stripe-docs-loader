@@ -181,6 +181,20 @@ export function toMarkdownUrl(pageUrl: string, locale: string): string {
 }
 
 /**
+ * Reads the title (`<title>`) and description (`<meta name="description">`) of an HTML page.
+ * @param {string} html - The HTML page
+ * @returns {{ title: string; description: string }} Title and description
+ */
+export function parseHtmlDocument(html: string): { title: string; description: string } {
+  const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/);
+  const descMatch = html.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"[^>]*>/);
+  return {
+    title: titleMatch ? titleMatch[1].trim() : 'Unknown',
+    description: descMatch ? descMatch[1].trim() : 'No description',
+  };
+}
+
+/**
  * Extracts the title (first level-1 heading) and description (first paragraph after it)
  * from a Markdown document.
  * @param {string} markdown - The Markdown content

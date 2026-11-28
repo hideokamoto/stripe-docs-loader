@@ -3,22 +3,12 @@ import { BaseDocumentLoader } from '@langchain/core/document_loaders/base';
 import { BaseDocumentTransformer, Document } from '@langchain/core/documents';
 import { NodeHtmlMarkdown } from 'node-html-markdown';
 import { fetchPages } from './fetch-pages';
-import { extractBodyFromHTML } from './utils';
+import { extractBodyFromHTML, parseHtmlDocument } from './utils';
 import {
   resolveLoaderOptions,
   type ResolvedLoaderOptions,
   type StripeLoaderOptions,
 } from './options';
-
-/**
- * Interface representing a Stripe documentation article
- */
-type StripeDocsArticle = {
-  url: string;
-  content: string;
-  title: string;
-  description: string;
-};
 
 /**
  * Document loader for Stripe.com website content
@@ -83,31 +73,18 @@ export class StripeComDocumentLoader extends BaseDocumentLoader {
     const articles = await fetchPages(
       pageUrls,
       pageUrl => `${pageUrl}?locale=${locale}`,
-      (html, pageUrl): StripeDocsArticle[] => {
-        const rawArticles = extractBodyFromHTML(html, this.options.logger);
-        const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/);
-        const descMatch = html.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"[^>]*>/);
-
-        const title = titleMatch ? titleMatch[1].trim() : 'Unknown';
-        const description = descMatch ? descMatch[1].trim() : 'No description';
-        return rawArticles.map(content => ({ url: pageUrl, content, title, description }));
+      (html, source) => {
+        const { title, description } = parseHtmlDocument(html);
+        return extractBodyFromHTML(html, this.options.logger).map(content => ({
+          content,
+          metadata: { source, title, description },
+        }));
       },
       this.options
     );
-
-    // Use NodeHtmlMarkdown to convert HTML to Markdown
     const nhm = new NodeHtmlMarkdown();
-
     return articles.map(
-      article =>
-        new Document({
-          pageContent: nhm.translate(article.content),
-          metadata: {
-            source: article.url,
-            title: article.title,
-            description: article.description,
-          },
-        })
+      ({ content, metadata }) => new Document({ pageContent: nhm.translate(content), metadata })
     );
   }
 }
