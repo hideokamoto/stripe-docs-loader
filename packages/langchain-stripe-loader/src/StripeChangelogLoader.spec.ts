@@ -70,4 +70,22 @@ describe('StripeChangelogDocumentLoader', () => {
       'https://docs.stripe.com/changelog.md?locale=ja-JP',
     ]);
   });
+
+  it('changelog の再試行にもローダーの rateLimit と sleep を使う', async () => {
+    const responses = [new Response('busy', { status: 503 }), new Response(changelog)];
+    const fetch = vi.fn(async (_url: string) => responses.shift()!);
+    const sleep = vi.fn(async (_ms: number) => {});
+    const loader = new StripeChangelogDocumentLoader({
+      fetch,
+      sleep,
+      rateLimit: { ...noDelay, maxRetries: 1, backoffBaseMs: 10 },
+      logger: silentLogger(),
+    });
+
+    const entries = await loader.fetchEntries();
+
+    expect(entries).toHaveLength(4);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(sleep.mock.calls).toEqual([[10]]);
+  });
 });

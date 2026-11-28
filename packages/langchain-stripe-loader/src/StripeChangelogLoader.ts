@@ -46,7 +46,12 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
    */
   async fetchEntries(options: StripeChangelogLoadOptions = {}): Promise<StripeChangelogEntry[]> {
     const locale = options.locale ?? 'en-US';
-    const versions = await fetchStripeChangelog({ locale, fetch: this.options.fetch });
+    const versions = await fetchStripeChangelog({
+      locale,
+      rateLimit: this.options.rateLimit,
+      fetch: this.options.fetch,
+      sleep: this.options.sleep,
+    });
     return versions.flatMap(version => version.entries);
   }
 
