@@ -24,7 +24,7 @@
   "dependencies": {
     "@langchain/core": "^1.4.0",
     "node-html-markdown": "^1.3.0",
-    "stripe-loaders-core": "^0.0.0"
+    "stripe-loaders-core": "workspace:^"
   },
   "engines": {
     "node": ">=20"
@@ -43,13 +43,13 @@
   "description": "LangChain loader for Stripe data",
   "repository": {
     "type": "git",
-    "url": "https://github.com/wpkyoto/stripe-docs-loader",
+    "url": "https://github.com/hideokamoto/stripe-docs-loader",
     "directory": "packages/langchain-stripe-loader"
   },
   "bugs": {
-    "url": "https://github.com/wpkyoto/stripe-docs-loader/issues"
+    "url": "https://github.com/hideokamoto/stripe-docs-loader/issues"
   },
-  "homepage": "https://github.com/wpkyoto/stripe-docs-loader/tree/main/packages/langchain-stripe-loader#readme",
+  "homepage": "https://github.com/hideokamoto/stripe-docs-loader/tree/main/packages/langchain-stripe-loader#readme",
   "publishConfig": {
     "access": "public"
   }

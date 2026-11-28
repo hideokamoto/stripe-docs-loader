@@ -2,16 +2,19 @@
   "name": "stripe-loaders",
   "version": "0.0.0",
   "private": true,
-  "workspaces": [
-    "packages/*"
-  ],
+  "packageManager": "pnpm@10.28.0",
   "scripts": {
-    "build": "npm run build --workspaces",
-    "dev": "npm run dev --workspaces",
-    "test": "npm run test --workspaces",
+    "build": "pnpm -r run build",
+    "dev": "pnpm -r --parallel run dev",
+    "test": "pnpm -r run test",
+    "lint": "prettier --check \"**/*.{js,jsx,ts,tsx,json,md}\"",
+    "typecheck": "pnpm --filter stripe-loaders-core run build && pnpm -r exec tsc --noEmit",
     "clean": "rm -rf packages/*/dist",
     "format": "prettier --write \"**/*.{js,jsx,ts,tsx,json,md}\"",
-    "format:check": "prettier --check \"**/*.{js,jsx,ts,tsx,json,md}\""
+    "format:check": "prettier --check \"**/*.{js,jsx,ts,tsx,json,md}\"",
+    "changeset": "changeset",
+    "changeset:version": "changeset version && pnpm install --lockfile-only",
+    "changeset:publish": "pnpm run build && changeset publish"
   },
   "keywords": [
     "stripe",
@@ -25,13 +28,14 @@
   "description": "A collection of utility libraries for easily retrieving and processing Stripe data",
   "repository": {
     "type": "git",
-    "url": "https://github.com/wpkyoto/stripe-docs-loader"
+    "url": "https://github.com/hideokamoto/stripe-docs-loader"
   },
   "bugs": {
-    "url": "https://github.com/wpkyoto/stripe-docs-loader/issues"
+    "url": "https://github.com/hideokamoto/stripe-docs-loader/issues"
   },
-  "homepage": "https://github.com/wpkyoto/stripe-docs-loader#readme",
+  "homepage": "https://github.com/hideokamoto/stripe-docs-loader#readme",
   "devDependencies": {
+    "@changesets/cli": "^2.29.0",
     "@types/node": "^22.13.10",
     "prettier": "^3.2.5",
     "typescript": "^5.8.2",
