@@ -5,7 +5,7 @@ import {
   type StripeChangelogEntry,
 } from 'stripe-loaders-core';
 import { BaseDocumentLoader } from '@langchain/core/document_loaders/base';
-import { Document } from '@langchain/core/documents';
+import { BaseDocumentTransformer, Document } from '@langchain/core/documents';
 import { toMarkdownUrl } from './utils';
 import {
   resolveLoaderOptions,
@@ -104,6 +104,15 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
       entries = entries.slice(0, Math.max(0, options.limit));
     }
     return entries;
+  }
+
+  /**
+   * @deprecated Use `this.load()` and `splitter.splitDocuments()` individually.
+   * Kept for compatibility with LangChain's `index()` API, which only treats a
+   * source as a document loader when it has both `load()` and `loadAndSplit()`.
+   */
+  async loadAndSplit(splitter: BaseDocumentTransformer): Promise<Document[]> {
+    return splitter.invoke(await this.load());
   }
 
   /**

@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
+import { BaseDocumentTransformer, Document } from '@langchain/core/documents';
+import { _isBaseDocumentLoader } from '@langchain/core/indexing';
 import { StripeChangelogDocumentLoader } from './StripeChangelogLoader';
 
 const changelog = `# Changelog
@@ -431,6 +433,34 @@ describe('StripeChangelogDocumentLoader', () => {
         ['Fetching https://docs.stripe.com/changelog/endive/2026-11-18/paypay.md?locale=ja-JP'],
         ['Fetching https://docs.stripe.com/changelog/endive/2026-11-18/remove.md?locale=ja-JP'],
       ]);
+    });
+  });
+
+  describe('LangChain との互換', () => {
+    class ParagraphSplitter extends BaseDocumentTransformer {
+      lc_namespace = ['test'];
+
+      async transformDocuments(documents: Document[]): Promise<Document[]> {
+        return documents.flatMap(doc =>
+          doc.pageContent
+            .split('\n\n')
+            .map(pageContent => new Document({ pageContent, metadata: doc.metadata }))
+        );
+      }
+    }
+
+    it('index() から document loader として扱われ、loadAndSplit は load の結果を分割する', async () => {
+      const loader = new StripeChangelogDocumentLoader({
+        fetch: fakeFetch(),
+        rateLimit: noDelay,
+        logger: silentLogger(),
+      });
+
+      expect(_isBaseDocumentLoader(loader)).toBe(true);
+      const chunks = await loader.loadAndSplit(new ParagraphSplitter());
+      expect(chunks).toHaveLength(8);
+      expect(chunks[0].pageContent).toBe('# Adds PayPay');
+      expect(chunks[1].pageContent).toMatch(/^- Version: 2026-11-18\.endive\n/);
     });
   });
 });
