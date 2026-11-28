@@ -491,4 +491,15 @@ describe('fetchStripeChangelog', () => {
     );
     expect(fetch).toHaveBeenCalledTimes(1);
   });
+
+  it('5xx は rateLimit の回数まで注入した sleep で待って再試行し、続けば例外にする', async () => {
+    const fetch = vi.fn(async (_url: string) => new Response('busy', { status: 503 }));
+    const sleep = vi.fn(async (_ms: number) => {});
+
+    await expect(
+      fetchStripeChangelog({ fetch, sleep, rateLimit: { maxRetries: 2, requestJitterMs: 0 } })
+    ).rejects.toThrow('Failed to fetch Stripe changelog: 503');
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(sleep).toHaveBeenCalledTimes(2);
+  });
 });

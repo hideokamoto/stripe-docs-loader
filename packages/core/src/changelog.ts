@@ -9,7 +9,7 @@
  *   | [title](url) | Connect, Payments | Breaking / Non-breaking | api |
  */
 
-import { type FetchLike, type RateLimitOptions, type SleepFn } from './http';
+import { fetchWithRetry, type FetchLike, type RateLimitOptions, type SleepFn } from './http';
 
 export const STRIPE_CHANGELOG_URL = 'https://docs.stripe.com/changelog.md';
 
@@ -159,8 +159,11 @@ export async function fetchStripeChangelog(
   options: FetchStripeChangelogOptions = {}
 ): Promise<StripeChangelogVersion[]> {
   const url = stripeChangelogUrl(options);
-  const doFetch = options.fetch ?? fetch;
-  const response = await doFetch(url);
+  const response = await fetchWithRetry(url, undefined, {
+    rateLimit: options.rateLimit,
+    fetch: options.fetch,
+    sleep: options.sleep,
+  });
   if (!response.ok) {
     throw new Error(`Failed to fetch Stripe changelog: ${response.status} ${response.statusText}`);
   }
