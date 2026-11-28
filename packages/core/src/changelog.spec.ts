@@ -347,4 +347,18 @@ Preview text only.
       'Removes a parameter',
     ]);
   });
+
+  it('前後の空白を除いて | で始まり | で終わる行だけを表の行として読む', () => {
+    const markdown = [
+      '## 2026-11-18.endive',
+      '| Title | Affected Products | Breaking change? | Category |',
+      '| --- | --- | --- | --- |',
+      '  | Indented row | Payments | Breaking | api |  ',
+      '| Row without the closing pipe | Payments | Breaking | api',
+    ].join('\n');
+
+    expect(parseStripeChangelog(markdown)[0].entries.map(entry => entry.title)).toEqual([
+      'Indented row',
+    ]);
+  });
 });

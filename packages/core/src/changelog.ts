@@ -91,10 +91,11 @@ export function parseStripeChangelog(
       continue;
     }
 
-    if (!current || !line.startsWith('|')) {
+    const row = line.trim();
+    if (!current || !row.startsWith('|') || !row.endsWith('|')) {
       continue;
     }
-    const cells = line
+    const cells = row
       .slice(1, -1)
       .split('|')
       .map(cell => cell.trim());
