@@ -58,13 +58,22 @@ export function parseStripeChangelog(
   baseUrl: string = 'https://docs.stripe.com/'
 ): StripeChangelogVersion[] {
   const versions: StripeChangelogVersion[] = [];
+  let release: string | undefined;
   let current: StripeChangelogVersion | undefined;
   let category: string | undefined;
 
   for (const line of markdown.split('\n')) {
+    const h1 = line.match(/^#\s+(.+)$/);
+    if (h1) {
+      if (h1[1] !== 'Changelog') {
+        release = h1[1];
+      }
+      continue;
+    }
+
     const h2 = line.match(/^##\s+(.+)$/);
     if (h2) {
-      current = { version: h2[1], date: h2[1].slice(0, 10), entries: [] };
+      current = { release, version: h2[1], date: h2[1].slice(0, 10), entries: [] };
       versions.push(current);
       category = undefined;
       continue;
@@ -91,6 +100,7 @@ export function parseStripeChangelog(
     const linkMatch = titleCell.match(/\[([^\]]+)\]\(([^)]+)\)/);
     const link = linkMatch ? linkMatch[2].trim() : '';
     current.entries.push({
+      release: current.release,
       version: current.version,
       date: current.date,
       category,

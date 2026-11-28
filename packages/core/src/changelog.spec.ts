@@ -128,4 +128,37 @@ describe('parseStripeChangelog', () => {
       { title: 'Adds an appearance option', category: undefined },
     ]);
   });
+
+  it('# 見出しをリリースとしてバージョンとエントリに付ける（年で区切られた古いエントリも）', () => {
+    const markdown = `# Changelog
+
+Keep track of changes and upgrades to the Stripe API.
+
+# Endive
+[Learn what's changing in Endive](https://docs.stripe.com/changelog/endive.md)
+## 2026-11-18.endive
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| [Adds PayPay](https://docs.stripe.com/changelog/endive/2026-11-18/paypay.md) | Connect | Non-breaking | api |
+
+# 2011
+## 2011-06-21
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| Errors now produce exceptions | All products | Breaking | api |
+`;
+
+    expect(
+      parseStripeChangelog(markdown).map(version => ({
+        release: version.release,
+        version: version.version,
+        entryReleases: version.entries.map(entry => entry.release),
+      }))
+    ).toEqual([
+      { release: 'Endive', version: '2026-11-18.endive', entryReleases: ['Endive'] },
+      { release: '2011', version: '2011-06-21', entryReleases: ['2011'] },
+    ]);
+  });
 });
