@@ -84,6 +84,12 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
       const since = options.since;
       entries = entries.filter(entry => entry.date >= since);
     }
+    if (options.releases) {
+      const releases = options.releases.map(release => release.toLowerCase());
+      entries = entries.filter(
+        entry => entry.release !== undefined && releases.includes(entry.release.toLowerCase())
+      );
+    }
     return entries;
   }
 

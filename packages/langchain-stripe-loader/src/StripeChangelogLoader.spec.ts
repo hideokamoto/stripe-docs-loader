@@ -234,5 +234,19 @@ describe('StripeChangelogDocumentLoader', () => {
       expect(await loader.load()).toHaveLength(1);
       expect(await loader.load({ since: '2000-01-01' })).toEqual([]);
     });
+
+    it('releases は大文字小文字を区別せずにリリース名で絞り、空配列なら何も返さない', async () => {
+      expect(await titles({ releases: ['dahlia'] })).toEqual([
+        'Changes invoices',
+        'No detail page',
+      ]);
+      expect(await titles({ releases: ['ENDIVE', 'Dahlia'] })).toEqual([
+        'Adds PayPay',
+        'Removes a parameter',
+        'Changes invoices',
+        'No detail page',
+      ]);
+      expect(await titles({ releases: [] })).toEqual([]);
+    });
   });
 });
