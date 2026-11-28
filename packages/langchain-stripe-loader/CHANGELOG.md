@@ -1,5 +1,19 @@
 # langchain-stripe-loader
 
+## 0.3.0
+
+### Minor Changes
+
+- 876fb8c: Add Stripe API changelog support.
+
+  - `stripe-loaders-core`: `parseStripeChangelog()` and `fetchStripeChangelog()` read https://docs.stripe.com/changelog.md (optionally with `locale`) into versions and entries: `release`, `version`, `date`, `category`, `title`, `link`, `affectedProducts`, `isBreakingChange`, and `changeType`.
+  - `langchain-stripe-loader`: `StripeChangelogDocumentLoader` returns one document per entry, with `since`, `releases`, `breakingOnly`, and `limit` filters. With `includeDetails: true`, it fetches each entry's Markdown detail page one at a time (with the usual delay and retries) and falls back to the row summary when a page cannot be fetched.
+
+### Patch Changes
+
+- Updated dependencies [876fb8c]
+  - stripe-loaders-core@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes
