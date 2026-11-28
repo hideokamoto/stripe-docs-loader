@@ -415,5 +415,22 @@ describe('StripeChangelogDocumentLoader', () => {
         'Error fetching https://docs.stripe.com/changelog/endive/2026-11-18/paypay.md?locale=en-US: TypeError: network down'
       );
     });
+
+    it('送るリクエストごとに logger.log へ記録する', async () => {
+      const logger = silentLogger();
+      const loader = new StripeChangelogDocumentLoader({
+        fetch: fakeFetch(),
+        rateLimit: noDelay,
+        logger,
+      });
+
+      await loader.load({ includeDetails: true, locale: 'ja-JP', releases: ['Endive'] });
+
+      expect(logger.log.mock.calls).toEqual([
+        ['Fetching Stripe changelog (ja-JP)'],
+        ['Fetching https://docs.stripe.com/changelog/endive/2026-11-18/paypay.md?locale=ja-JP'],
+        ['Fetching https://docs.stripe.com/changelog/endive/2026-11-18/remove.md?locale=ja-JP'],
+      ]);
+    });
   });
 });

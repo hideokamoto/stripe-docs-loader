@@ -79,6 +79,7 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
    */
   async fetchEntries(options: StripeChangelogLoadOptions = {}): Promise<StripeChangelogEntry[]> {
     const locale = options.locale ?? 'en-US';
+    this.options.logger.log(`Fetching Stripe changelog (${locale})`);
     const versions = await fetchStripeChangelog({
       locale,
       rateLimit: this.options.rateLimit,
@@ -128,6 +129,7 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
         await delayWithJitter(requestDelayMs, requestJitterMs, this.options.sleep);
         const url = toMarkdownUrl(entry.link, locale);
         try {
+          this.options.logger.log(`Fetching ${url}`);
           const response = await fetchWithRetry(url, undefined, {
             rateLimit: this.options.rateLimit,
             fetch: this.options.fetch,
