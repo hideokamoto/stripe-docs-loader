@@ -317,4 +317,21 @@ Preview text only.
       { title: 'Three column table', changeType: undefined },
     ]);
   });
+
+  it('Affected Products 列をカンマで分け、空の項目は除く', () => {
+    const markdown = `## 2026-11-18.endive
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| Several products | Connect,Payments ,  Billing | Breaking | api |
+| Trailing comma | Terminal, | Breaking | api |
+| No products |  | Breaking | api |
+`;
+
+    expect(parseStripeChangelog(markdown)[0].entries.map(entry => entry.affectedProducts)).toEqual([
+      ['Connect', 'Payments', 'Billing'],
+      ['Terminal'],
+      [],
+    ]);
+  });
 });
