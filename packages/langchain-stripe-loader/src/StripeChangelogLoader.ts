@@ -45,9 +45,9 @@ function entrySummary(entry: StripeChangelogEntry): string {
     `# ${entry.title}`,
     '',
     `- Version: ${entry.version}`,
-    `- Release: ${entry.release}`,
-    `- Category: ${entry.category}`,
-    `- Affected products: ${entry.affectedProducts.join(', ')}`,
+    ...(entry.release ? [`- Release: ${entry.release}`] : []),
+    ...(entry.category ? [`- Category: ${entry.category}`] : []),
+    `- Affected products: ${entry.affectedProducts.join(', ') || 'None'}`,
     `- Breaking change: ${entry.isBreakingChange ? 'Yes' : 'No'}`,
     ...(entry.link ? [`- Details: ${entry.link}`] : []),
   ].join('\n');

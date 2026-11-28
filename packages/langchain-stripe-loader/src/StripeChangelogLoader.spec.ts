@@ -165,4 +165,33 @@ describe('StripeChangelogDocumentLoader', () => {
       ].join('\n')
     );
   });
+
+  it('リリース・カテゴリ・影響製品の無いエントリは、要約でその行を省くか None と書く', async () => {
+    const bare = `# Changelog
+
+## 2026-01-01
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| [Bare entry](https://docs.stripe.com/changelog/bare.md) |  | Breaking | api |
+`;
+    const loader = new StripeChangelogDocumentLoader({
+      fetch: vi.fn(async (_url: string) => new Response(bare)),
+      rateLimit: noDelay,
+      logger: silentLogger(),
+    });
+
+    const [doc] = await loader.load();
+
+    expect(doc.pageContent).toBe(
+      [
+        '# Bare entry',
+        '',
+        '- Version: 2026-01-01',
+        '- Affected products: None',
+        '- Breaking change: Yes',
+        '- Details: https://docs.stripe.com/changelog/bare.md',
+      ].join('\n')
+    );
+  });
 });
