@@ -161,5 +161,8 @@ export async function fetchStripeChangelog(
   const url = stripeChangelogUrl(options);
   const doFetch = options.fetch ?? fetch;
   const response = await doFetch(url);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch Stripe changelog: ${response.status} ${response.statusText}`);
+  }
   return parseStripeChangelog(await response.text(), url);
 }

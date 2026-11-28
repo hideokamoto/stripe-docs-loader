@@ -480,4 +480,15 @@ describe('fetchStripeChangelog', () => {
       'https://example.test/changelog/endive/2026-11-18/remove.md'
     );
   });
+
+  it('404 は再試行せずに例外にする', async () => {
+    const fetch = vi.fn(
+      async (_url: string) => new Response('missing', { status: 404, statusText: 'Not Found' })
+    );
+
+    await expect(fetchStripeChangelog({ fetch })).rejects.toThrow(
+      'Failed to fetch Stripe changelog: 404 Not Found'
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
 });
