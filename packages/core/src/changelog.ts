@@ -38,6 +38,14 @@ export interface StripeChangelogVersion {
   entries: StripeChangelogEntry[];
 }
 
+function absoluteLink(link: string, baseUrl: string): string {
+  try {
+    return new URL(link, baseUrl).toString();
+  } catch {
+    return link;
+  }
+}
+
 /**
  * Parse the changelog Markdown into versions, newest first (the order of the document).
  * Versions without any entries are omitted.
@@ -78,7 +86,7 @@ export function parseStripeChangelog(
       version: current.version,
       date: current.date,
       title: linkMatch ? linkMatch[1] : titleCell,
-      link: link ? new URL(link, baseUrl).toString() : '',
+      link: link ? absoluteLink(link, baseUrl) : '',
       affectedProducts: productsCell.split(',').map(product => product.trim()),
       isBreakingChange: breakingCell === 'Breaking',
       changeType: typeCell,

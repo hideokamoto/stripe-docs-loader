@@ -82,4 +82,17 @@ describe('parseStripeChangelog', () => {
       { title: 'Link target is blank', link: '' },
     ]);
   });
+
+  it('URL として読めないリンクは書かれたまま残す', () => {
+    const markdown = `## 2026-11-18.endive
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| [Broken link](https://exa mple.com/broken.md) | Payments | Breaking | api |
+`;
+
+    expect(parseStripeChangelog(markdown)[0].entries[0].link).toBe(
+      'https://exa mple.com/broken.md'
+    );
+  });
 });
