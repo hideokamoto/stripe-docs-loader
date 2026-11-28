@@ -12,6 +12,7 @@ import {
 } from './http';
 
 export * from './http';
+export * from './changelog';
 
 /**
  * Escape a string so it can be embedded in a regular expression literally.

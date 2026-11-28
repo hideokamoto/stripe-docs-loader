@@ -119,6 +119,14 @@ const customDocuments = await comLoader.load({
   resource: '/jobs', // リソースパスでフィルタリング
   locale: 'ja-JP', // ロケールを指定
 });
+
+// Stripe API の変更履歴を読み込む（1 エントリ = 1 ドキュメント）
+import { StripeChangelogDocumentLoader } from 'langchain-stripe-loader';
+
+const changelog = await new StripeChangelogDocumentLoader().load({
+  since: '2026-01-01',
+  breakingOnly: true,
+});
 ```
 
 ## プロジェクト構造
