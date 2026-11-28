@@ -68,39 +68,15 @@ export class StripeDocsDocumentLoader extends BaseDocumentLoader {
    * @returns {Promise<string[]>} Array of URLs from the sitemap
    */
   protected async fetchURLsFromSitemap() {
-    const documentUrls = await new SitemapProcessor({
-      debug: this.options.debug,
-      logger: this.options.logger,
-      rateLimit: this.options.rateLimit,
-      fetch: this.options.fetch,
-      sleep: this.options.sleep,
-    }).fetchAndProcessSitemap('https://docs.stripe.com/sitemap.xml');
-    return documentUrls;
-  }
-
-  /**
-   * Fetches articles from the sitemap
-   */
-  private async fetchArticlesFromSitemap({
-    locale,
-    resource,
-    excludeResources,
-    format,
-  }: {
-    locale: string;
-    resource?: string;
-    excludeResources?: string[];
-    format: StripeDocsContentFormat;
-  }): Promise<StripeDocsArticle[]> {
-    const documentUrls = await this.fetchURLsFromSitemap();
-    const filteredDocumentUrls = filterUrls(documentUrls, resource, excludeResources);
-    return this.fetchArticlesFromURLs(filteredDocumentUrls, locale, format);
+    return new SitemapProcessor(this.options).fetchAndProcessSitemap(
+      'https://docs.stripe.com/sitemap.xml'
+    );
   }
 
   private async fetchArticlesFromURLs(
     documentUrls: string[],
     locale: string,
-    format: StripeDocsContentFormat = this.format
+    format: StripeDocsContentFormat
   ): Promise<StripeDocsArticle[]> {
     const { logger } = this.options;
     const pacer = new RequestPacer(this.options.rateLimit, this.options.sleep);
@@ -177,9 +153,9 @@ export class StripeDocsDocumentLoader extends BaseDocumentLoader {
     const { urls, resource, excludeResources } = options ?? {};
     const locale = options?.locale ?? 'en-US';
     const format = options?.format ?? this.format;
-    const articles = urls
-      ? await this.fetchArticlesFromURLs(urls, locale, format)
-      : await this.fetchArticlesFromSitemap({ locale, resource, excludeResources, format });
+    const documentUrls =
+      urls || filterUrls(await this.fetchURLsFromSitemap(), resource, excludeResources);
+    const articles = await this.fetchArticlesFromURLs(documentUrls, locale, format);
 
     // HTML content is converted to Markdown; Markdown content is used as-is
     const nhm = new NodeHtmlMarkdown();

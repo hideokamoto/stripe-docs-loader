@@ -40,13 +40,7 @@ export class StripeComDocumentLoader extends BaseDocumentLoader {
    * @returns {Promise<string[]>} Array of URLs from the sitemap
    */
   protected async fetchURLsFromSitemap(resource?: string) {
-    return new SitemapProcessor({
-      debug: this.options.debug,
-      logger: this.options.logger,
-      rateLimit: this.options.rateLimit,
-      fetch: this.options.fetch,
-      sleep: this.options.sleep,
-    }).fetchAndProcessSitemapIndex(
+    return new SitemapProcessor(this.options).fetchAndProcessSitemapIndex(
       'https://stripe.com/sitemap/sitemap.xml',
       ['https://stripe.com/', resource].filter(Boolean).join('')
     );
@@ -104,20 +98,6 @@ export class StripeComDocumentLoader extends BaseDocumentLoader {
   }
 
   /**
-   * Fetches articles from the sitemap
-   * @param {string} resource Optional resource path to filter URLs
-   * @param {string} locale Locale for the content
-   * @returns {Promise<StripeDocsArticle[]>} Array of article objects
-   */
-  private async fetchArticlesFromSitemap(
-    resource: string | undefined,
-    locale: string
-  ): Promise<StripeDocsArticle[]> {
-    const documentUrls = await this.fetchURLsFromSitemap(resource);
-    return this.fetchArticlesFromURLs(documentUrls, locale);
-  }
-
-  /**
    * @deprecated Use `this.load()` and `splitter.splitDocuments()` individually.
    * Loads the documents and splits them using the given document transformer.
    * Kept for compatibility with LangChain's `index()` API, which only treats a
@@ -149,9 +129,8 @@ export class StripeComDocumentLoader extends BaseDocumentLoader {
   }): Promise<Document[]> {
     const { resource, urls } = options ?? {};
     const locale = options?.locale ?? 'en-US';
-    const articles = urls
-      ? await this.fetchArticlesFromURLs(urls, locale)
-      : await this.fetchArticlesFromSitemap(resource, locale);
+    const pageUrls = urls || (await this.fetchURLsFromSitemap(resource));
+    const articles = await this.fetchArticlesFromURLs(pageUrls, locale);
 
     // Use NodeHtmlMarkdown to convert HTML to Markdown
     const nhm = new NodeHtmlMarkdown();
