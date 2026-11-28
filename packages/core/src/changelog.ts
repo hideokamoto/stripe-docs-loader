@@ -61,13 +61,16 @@ export function parseStripeChangelog(
   let release: string | undefined;
   let current: StripeChangelogVersion | undefined;
   let category: string | undefined;
+  let seenTitle = false;
 
   for (const line of markdown.split('\n')) {
     const h1 = line.match(/^#\s+(.+)$/);
     if (h1) {
-      if (h1[1] !== 'Changelog') {
+      // The first level-1 heading is the document title ("Changelog" / "変更ログ").
+      if (seenTitle) {
         release = h1[1];
       }
+      seenTitle = true;
       continue;
     }
 

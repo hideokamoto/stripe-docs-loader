@@ -161,4 +161,21 @@ Keep track of changes and upgrades to the Stripe API.
       { release: '2011', version: '2011-06-21', entryReleases: ['2011'] },
     ]);
   });
+
+  it('最初の # 見出しは文書タイトルなので、どの言語でもリリースにしない', () => {
+    const markdown = `# 変更ログ
+
+Stripe API の変更点とアップグレードを追跡します。
+
+## 2026-11-18.endive
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| [PayPay に対応](https://docs.stripe.com/changelog/endive/2026-11-18/paypay.md) | Connect | Non-breaking | api |
+`;
+
+    const [version] = parseStripeChangelog(markdown);
+    expect(version.release).toBeUndefined();
+    expect(version.entries[0].release).toBeUndefined();
+  });
 });
