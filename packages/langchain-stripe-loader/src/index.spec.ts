@@ -1,6 +1,7 @@
 import { it, expect, vi, describe } from 'vitest';
 import { StripeComDocumentLoader, StripeDocsDocumentLoader } from './index';
 import { SitemapProcessor } from 'stripe-loaders-core';
+import { _isBaseDocumentLoader } from '@langchain/core/indexing';
 
 // SitemapProcessorをモック
 vi.mock('stripe-loaders-core', () => {
@@ -147,4 +148,20 @@ describe('StripeDocsDocumentLoader', () => {
       expect(global.fetch).toHaveBeenCalledTimes(2);
     }
   );
+});
+
+describe('LangChain index() compatibility', () => {
+  it.each([
+    ['StripeComDocumentLoader', new StripeComDocumentLoader()],
+    ['StripeDocsDocumentLoader', new StripeDocsDocumentLoader()],
+  ])('%s is recognized as a document loader by index()', (_name, loader) => {
+    expect(_isBaseDocumentLoader(loader)).toBe(true);
+  });
+
+  it('loadAndSplit requires a splitter', async () => {
+    const loader = new StripeDocsDocumentLoader();
+    await expect(loader.loadAndSplit()).rejects.toThrow(
+      'You must pass a text splitter to use this method.'
+    );
+  });
 });

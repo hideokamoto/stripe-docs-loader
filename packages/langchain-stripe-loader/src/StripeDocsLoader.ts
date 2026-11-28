@@ -1,6 +1,6 @@
 import { SitemapProcessor } from 'stripe-loaders-core';
 import { BaseDocumentLoader } from '@langchain/core/document_loaders/base';
-import { Document } from '@langchain/core/documents';
+import { BaseDocumentTransformer, Document } from '@langchain/core/documents';
 import { NodeHtmlMarkdown } from 'node-html-markdown';
 import { extractArticleFromHTML } from './utils';
 import { filterUrls } from './utils/url-filter';
@@ -84,6 +84,23 @@ export class StripeDocsDocumentLoader extends BaseDocumentLoader {
       }
     }
     return arcitles;
+  }
+
+  /**
+   * @deprecated Use `this.load()` and `splitter.splitDocuments()` individually.
+   * Loads the documents and splits them using the given document transformer.
+   * Kept for compatibility with LangChain's `index()` API, which only treats a
+   * source as a document loader when it has both `load()` and `loadAndSplit()`.
+   * `@langchain/core` 1.x no longer provides this method on BaseDocumentLoader.
+   * @param splitter The document transformer (e.g. a text splitter) to apply
+   * @returns {Promise<Document[]>} The loaded and split documents
+   */
+  async loadAndSplit(splitter?: BaseDocumentTransformer): Promise<Document[]> {
+    if (splitter === undefined) {
+      throw new Error('You must pass a text splitter to use this method.');
+    }
+    const docs = await this.load();
+    return splitter.invoke(docs);
   }
 
   /**
