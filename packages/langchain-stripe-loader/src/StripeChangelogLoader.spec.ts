@@ -294,5 +294,33 @@ describe('StripeChangelogDocumentLoader', () => {
         detailsFetched: true,
       });
     });
+
+    it('詳細ページの前ごとに requestDelayMs だけ待ち、changelog の前には待たない', async () => {
+      const events: string[] = [];
+      const detailFetch = fakeFetch();
+      const fetch = vi.fn(async (url: string) => {
+        events.push(`fetch ${new URL(url).pathname}`);
+        return detailFetch(url);
+      });
+      const sleep = vi.fn(async (ms: number) => {
+        events.push(`sleep ${ms}`);
+      });
+      const loader = new StripeChangelogDocumentLoader({
+        fetch,
+        sleep,
+        rateLimit: { requestDelayMs: 1000, requestJitterMs: 0 },
+        logger: silentLogger(),
+      });
+
+      await loader.load({ includeDetails: true, releases: ['Endive'] });
+
+      expect(events).toEqual([
+        'fetch /changelog.md',
+        'sleep 1000',
+        'fetch /changelog/endive/2026-11-18/paypay.md',
+        'sleep 1000',
+        'fetch /changelog/endive/2026-11-18/remove.md',
+      ]);
+    });
   });
 });

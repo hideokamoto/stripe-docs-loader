@@ -1,4 +1,8 @@
-import { fetchStripeChangelog, type StripeChangelogEntry } from 'stripe-loaders-core';
+import {
+  delayWithJitter,
+  fetchStripeChangelog,
+  type StripeChangelogEntry,
+} from 'stripe-loaders-core';
 import { BaseDocumentLoader } from '@langchain/core/document_loaders/base';
 import { Document } from '@langchain/core/documents';
 import { toMarkdownUrl } from './utils';
@@ -117,7 +121,9 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
 
     const doFetch = this.options.fetch ?? fetch;
     const documents: Document[] = [];
+    const { requestDelayMs, requestJitterMs } = this.options.rateLimit;
     for (const entry of entries) {
+      await delayWithJitter(requestDelayMs, requestJitterMs, this.options.sleep);
       const response = await doFetch(toMarkdownUrl(entry.link, locale));
       documents.push(
         new Document({
