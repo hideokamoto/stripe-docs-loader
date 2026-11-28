@@ -239,4 +239,19 @@ Preview text only.
     ]);
     expect(parseStripeChangelog('# Changelog\n\n## 2026-01-01\n\ntext only')).toEqual([]);
   });
+
+  it('バージョン見出しの先頭の YYYY-MM-DD を日付にし、日付が無ければ空文字にする', () => {
+    const table = `| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| Some change | Payments | Breaking | api |`;
+    const markdown = ['2026-11-18.preview', '2011-06-21', 'Unreleased changes']
+      .map(version => `## ${version}\n\n${table}\n`)
+      .join('\n');
+
+    expect(parseStripeChangelog(markdown).map(({ version, date }) => ({ version, date }))).toEqual([
+      { version: '2026-11-18.preview', date: '2026-11-18' },
+      { version: '2011-06-21', date: '2011-06-21' },
+      { version: 'Unreleased changes', date: '' },
+    ]);
+  });
 });

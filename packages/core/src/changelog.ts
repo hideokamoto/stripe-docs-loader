@@ -77,7 +77,8 @@ export function parseStripeChangelog(
 
     const h2 = line.match(/^##\s+(.+)$/);
     if (h2) {
-      current = { release, version: h2[1], date: h2[1].slice(0, 10), entries: [] };
+      const date = h2[1].match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? '';
+      current = { release, version: h2[1], date, entries: [] };
       versions.push(current);
       category = undefined;
       continue;
