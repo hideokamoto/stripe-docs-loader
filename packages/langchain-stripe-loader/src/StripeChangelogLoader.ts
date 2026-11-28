@@ -111,7 +111,10 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
    * Kept for compatibility with LangChain's `index()` API, which only treats a
    * source as a document loader when it has both `load()` and `loadAndSplit()`.
    */
-  async loadAndSplit(splitter: BaseDocumentTransformer): Promise<Document[]> {
+  async loadAndSplit(splitter?: BaseDocumentTransformer): Promise<Document[]> {
+    if (splitter === undefined) {
+      throw new Error('You must pass a text splitter to use this method.');
+    }
     return splitter.invoke(await this.load());
   }
 

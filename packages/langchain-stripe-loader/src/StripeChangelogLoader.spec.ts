@@ -462,5 +462,19 @@ describe('StripeChangelogDocumentLoader', () => {
       expect(chunks[0].pageContent).toBe('# Adds PayPay');
       expect(chunks[1].pageContent).toMatch(/^- Version: 2026-11-18\.endive\n/);
     });
+
+    it('splitter を渡さない loadAndSplit は取得せずに例外にする', async () => {
+      const fetch = fakeFetch();
+      const loader = new StripeChangelogDocumentLoader({
+        fetch,
+        rateLimit: noDelay,
+        logger: silentLogger(),
+      });
+
+      await expect(loader.loadAndSplit()).rejects.toThrow(
+        'You must pass a text splitter to use this method.'
+      );
+      expect(fetch).not.toHaveBeenCalled();
+    });
   });
 });
