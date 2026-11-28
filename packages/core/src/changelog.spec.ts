@@ -391,4 +391,23 @@ Preview text only.
       'Adds PayPay',
     ]);
   });
+
+  it('CRLF や CR だけの改行でも LF と同じ結果になる', () => {
+    const markdown = `# Changelog
+
+# Endive
+## 2026-11-18.endive
+
+### Payments
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| [Removes a parameter](https://docs.stripe.com/changelog/endive/2026-11-18/remove.md) | Payments | Breaking | api |
+`;
+    const expected = parseStripeChangelog(markdown);
+
+    expect(expected).toHaveLength(1);
+    expect(parseStripeChangelog(markdown.replace(/\n/g, '\r\n'))).toEqual(expected);
+    expect(parseStripeChangelog(markdown.replace(/\n/g, '\r'))).toEqual(expected);
+  });
 });

@@ -63,7 +63,7 @@ export function parseStripeChangelog(
   let category: string | undefined;
   let seenTitle = false;
 
-  for (const line of markdown.split('\n')) {
+  for (const line of markdown.split(/\r\n?|\n/)) {
     const h1 = line.match(/^#\s+(.+)$/);
     if (h1) {
       // The first level-1 heading is the document title ("Changelog" / "変更ログ").
