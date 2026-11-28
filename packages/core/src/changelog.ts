@@ -92,7 +92,7 @@ export function parseStripeChangelog(
     }
     const cells = row
       .slice(1, -1)
-      .split('|')
+      .split(/(?<!\\)\|/)
       .map(cell => cell.trim());
     const isHeader = cells[0].toLowerCase() === 'title';
     const isSeparator = cells.every(cell => /^:?-+:?$/.test(cell));
@@ -102,7 +102,7 @@ export function parseStripeChangelog(
 
     const [titleCell, productsCell, breakingCell, typeCell] = cells;
     const linkMatch = titleCell.match(/\[([^\]]+)\]\(([^)]+)\)/);
-    const title = (linkMatch ? linkMatch[1] : titleCell).trim();
+    const title = (linkMatch ? linkMatch[1] : titleCell).trim().replace(/\\\|/g, '|');
     if (!title) {
       continue;
     }

@@ -430,6 +430,26 @@ Preview text only.
     expect(parseStripeChangelog(markdown.replace(/\n/g, '\r\n'))).toEqual(expected);
     expect(parseStripeChangelog(markdown.replace(/\n/g, '\r'))).toEqual(expected);
   });
+
+  it('セル内のエスケープされた \\| は列の区切りにせず、タイトルでは | に戻す', () => {
+    const markdown = [
+      '# Changelog',
+      '## 2026-11-18.endive',
+      '| Title | Affected Products | Breaking change? | Category |',
+      '| --- | --- | --- | --- |',
+      '| [A \\| B](/changelog/a-b.md) | Payments | Breaking | api |',
+    ].join('\n');
+
+    const [version] = parseStripeChangelog(markdown);
+
+    expect(version.entries[0]).toMatchObject({
+      title: 'A | B',
+      link: 'https://docs.stripe.com/changelog/a-b.md',
+      affectedProducts: ['Payments'],
+      isBreakingChange: true,
+      changeType: 'api',
+    });
+  });
 });
 
 describe('stripeChangelogUrl', () => {
