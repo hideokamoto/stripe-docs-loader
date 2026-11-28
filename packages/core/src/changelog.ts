@@ -49,7 +49,7 @@ export function parseStripeChangelog(
   markdown: string,
   baseUrl: string = 'https://docs.stripe.com/'
 ): StripeChangelogVersion[] {
-  throw new Error('not implemented');
+  return [];
 }
 
 export interface FetchStripeChangelogOptions {
