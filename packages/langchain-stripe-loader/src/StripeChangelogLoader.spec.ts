@@ -322,5 +322,27 @@ describe('StripeChangelogDocumentLoader', () => {
         'fetch /changelog/endive/2026-11-18/remove.md',
       ]);
     });
+
+    it('リンクの無いエントリは詳細を取得せず待たずに、表の要約を本文にする', async () => {
+      const fetch = fakeFetch();
+      const sleep = vi.fn(async (_ms: number) => {});
+      const loader = new StripeChangelogDocumentLoader({
+        fetch,
+        sleep,
+        rateLimit: { requestDelayMs: 1000, requestJitterMs: 0 },
+        logger: silentLogger(),
+      });
+
+      const docs = await loader.load({ includeDetails: true, releases: ['Dahlia'] });
+
+      expect(fetch.mock.calls.map(call => call[0])).toEqual([
+        'https://docs.stripe.com/changelog.md?locale=en-US',
+        'https://docs.stripe.com/changelog/dahlia/2026-03-25/invoices.md?locale=en-US',
+      ]);
+      expect(sleep).toHaveBeenCalledTimes(1);
+      expect(docs[1].metadata).toMatchObject({ title: 'No detail page', detailsFetched: false });
+      expect(docs[1].pageContent).toContain('# No detail page');
+      expect(docs[1].pageContent).toContain('- Breaking change: No');
+    });
   });
 });

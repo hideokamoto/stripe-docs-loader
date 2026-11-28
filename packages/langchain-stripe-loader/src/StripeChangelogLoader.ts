@@ -123,12 +123,16 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
     const documents: Document[] = [];
     const { requestDelayMs, requestJitterMs } = this.options.rateLimit;
     for (const entry of entries) {
-      await delayWithJitter(requestDelayMs, requestJitterMs, this.options.sleep);
-      const response = await doFetch(toMarkdownUrl(entry.link, locale));
+      let detail: string | null = null;
+      if (entry.link) {
+        await delayWithJitter(requestDelayMs, requestJitterMs, this.options.sleep);
+        const response = await doFetch(toMarkdownUrl(entry.link, locale));
+        detail = (await response.text()).trim();
+      }
       documents.push(
         new Document({
-          pageContent: (await response.text()).trim(),
-          metadata: { ...entryMetadata(entry), detailsFetched: true },
+          pageContent: detail ?? entrySummary(entry),
+          metadata: { ...entryMetadata(entry), detailsFetched: detail !== null },
         })
       );
     }
