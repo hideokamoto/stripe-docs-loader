@@ -49,7 +49,42 @@ export function parseStripeChangelog(
   markdown: string,
   baseUrl: string = 'https://docs.stripe.com/'
 ): StripeChangelogVersion[] {
-  return [];
+  const versions: StripeChangelogVersion[] = [];
+  let current: StripeChangelogVersion | undefined;
+
+  for (const line of markdown.split('\n')) {
+    const h2 = line.match(/^##\s+(.+)$/);
+    if (h2) {
+      current = { version: h2[1], date: h2[1].slice(0, 10), entries: [] };
+      versions.push(current);
+      continue;
+    }
+
+    if (!current || !line.startsWith('|')) {
+      continue;
+    }
+    const cells = line
+      .slice(1, -1)
+      .split('|')
+      .map(cell => cell.trim());
+    if (cells[0] === 'Title' || cells[0] === '---') {
+      continue;
+    }
+
+    const [titleCell, productsCell, breakingCell, typeCell] = cells;
+    const [, title, link] = titleCell.match(/\[([^\]]+)\]\(([^)]+)\)/)!;
+    current.entries.push({
+      version: current.version,
+      date: current.date,
+      title,
+      link,
+      affectedProducts: productsCell.split(',').map(product => product.trim()),
+      isBreakingChange: breakingCell === 'Breaking',
+      changeType: typeCell,
+    });
+  }
+
+  return versions;
 }
 
 export interface FetchStripeChangelogOptions {
