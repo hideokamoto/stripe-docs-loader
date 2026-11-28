@@ -127,7 +127,13 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
       if (entry.link) {
         await delayWithJitter(requestDelayMs, requestJitterMs, this.options.sleep);
         const response = await doFetch(toMarkdownUrl(entry.link, locale));
-        detail = (await response.text()).trim();
+        if (response.status >= 400) {
+          this.options.logger.warn(
+            `Skipping details of ${entry.link} - HTTP status: ${response.status}`
+          );
+        } else {
+          detail = (await response.text()).trim();
+        }
       }
       documents.push(
         new Document({

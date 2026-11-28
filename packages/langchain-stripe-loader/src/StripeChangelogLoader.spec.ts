@@ -344,5 +344,23 @@ describe('StripeChangelogDocumentLoader', () => {
       expect(docs[1].pageContent).toContain('# No detail page');
       expect(docs[1].pageContent).toContain('- Breaking change: No');
     });
+
+    it('詳細ページが 400 以上を返したら警告を出し、表の要約にフォールバックする', async () => {
+      const logger = silentLogger();
+      const loader = new StripeChangelogDocumentLoader({
+        fetch: fakeFetch({ '/changelog/dahlia/2026-03-25/invoices.md': 404 }),
+        rateLimit: noDelay,
+        logger,
+      });
+
+      const docs = await loader.load({ includeDetails: true, releases: ['Dahlia'] });
+
+      expect(docs[0].metadata).toMatchObject({ title: 'Changes invoices', detailsFetched: false });
+      expect(docs[0].pageContent).toContain('# Changes invoices');
+      expect(docs[0].pageContent).toContain('- Breaking change: Yes');
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Skipping details of https://docs.stripe.com/changelog/dahlia/2026-03-25/invoices.md - HTTP status: 404'
+      );
+    });
   });
 });
