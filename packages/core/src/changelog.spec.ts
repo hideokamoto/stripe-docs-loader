@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { parseStripeChangelog, stripeChangelogUrl } from './changelog';
+import { describe, it, expect, vi } from 'vitest';
+import { fetchStripeChangelog, parseStripeChangelog, stripeChangelogUrl } from './changelog';
 
 describe('parseStripeChangelog', () => {
   it('空文字列は空配列', () => {
@@ -438,5 +438,29 @@ describe('stripeChangelogUrl', () => {
     expect(stripeChangelogUrl({ locale: 'ja-JP' })).toBe(
       'https://docs.stripe.com/changelog.md?locale=ja-JP'
     );
+  });
+});
+
+describe('fetchStripeChangelog', () => {
+  const changelog = `# Changelog
+
+# Endive
+## 2026-11-18.endive
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| [Removes a parameter](/changelog/endive/2026-11-18/remove.md) | Payments | Breaking | api |
+`;
+
+  it('locale 付きの changelog を取得し、パースしたバージョンを返す', async () => {
+    const fetch = vi.fn(async (_url: string) => new Response(changelog));
+
+    const versions = await fetchStripeChangelog({ locale: 'ja-JP', fetch });
+
+    expect(fetch.mock.calls.map(call => call[0])).toEqual([
+      'https://docs.stripe.com/changelog.md?locale=ja-JP',
+    ]);
+    expect(versions.map(version => version.version)).toEqual(['2026-11-18.endive']);
+    expect(versions[0].entries[0].title).toBe('Removes a parameter');
   });
 });

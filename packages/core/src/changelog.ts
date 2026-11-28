@@ -158,5 +158,8 @@ export function stripeChangelogUrl(
 export async function fetchStripeChangelog(
   options: FetchStripeChangelogOptions = {}
 ): Promise<StripeChangelogVersion[]> {
-  throw new Error('not implemented');
+  const url = stripeChangelogUrl(options);
+  const doFetch = options.fetch ?? fetch;
+  const response = await doFetch(url);
+  return parseStripeChangelog(await response.text());
 }
