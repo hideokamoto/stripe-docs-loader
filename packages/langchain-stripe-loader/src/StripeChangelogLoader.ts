@@ -86,24 +86,17 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
       fetch: this.options.fetch,
       sleep: this.options.sleep,
     });
-    let entries = versions.flatMap(version => version.entries);
-    if (options.since) {
-      const since = options.since;
-      entries = entries.filter(entry => entry.date >= since);
-    }
-    if (options.releases) {
-      const releases = options.releases.map(release => release.toLowerCase());
-      entries = entries.filter(
-        entry => entry.release !== undefined && releases.includes(entry.release.toLowerCase())
-      );
-    }
-    if (options.breakingOnly) {
-      entries = entries.filter(entry => entry.isBreakingChange);
-    }
-    if (options.limit !== undefined) {
-      entries = entries.slice(0, Math.max(0, options.limit));
-    }
-    return entries;
+    const releases = options.releases?.map(release => release.toLowerCase());
+    return versions
+      .flatMap(version => version.entries)
+      .filter(
+        entry =>
+          (!options.since || entry.date >= options.since) &&
+          (!releases ||
+            (entry.release !== undefined && releases.includes(entry.release.toLowerCase()))) &&
+          (!options.breakingOnly || entry.isBreakingChange)
+      )
+      .slice(0, Math.max(0, options.limit ?? Infinity));
   }
 
   /**
