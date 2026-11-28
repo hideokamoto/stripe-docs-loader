@@ -75,6 +75,51 @@ describe('StripeComDocumentLoader', () => {
   });
 });
 
+describe.each([
+  ['StripeDocsDocumentLoader', StripeDocsDocumentLoader, 'https://docs.stripe.com'],
+  ['StripeComDocumentLoader', StripeComDocumentLoader, 'https://stripe.com'],
+] as const)('%s のページ取得', (_name, Loader, origin) => {
+  it('再試行・スキップ・失敗をページごとに記録し、残りのページを読み続ける', async () => {
+    let busy = true;
+    const fetch = vi.fn(async (url: string) => {
+      const path = new URL(url).pathname;
+      if (path === '/a' && busy) {
+        busy = false;
+        return new Response('busy', { status: 503 });
+      }
+      if (path === '/b') return new Response('missing', { status: 404 });
+      if (path === '/c') throw new TypeError('network down');
+      return new Response(html(path, `<article>${path}</article>`));
+    });
+    const lines: string[] = [];
+    const logger: Logger = {
+      log: message => lines.push(`log ${message}`),
+      warn: message => lines.push(`warn ${message}`),
+      error: message => lines.push(`error ${message}`),
+    };
+    const loader = new Loader({
+      fetch,
+      sleep: async () => {},
+      logger,
+      rateLimit: { ...noDelay, maxRetries: 1, backoffBaseMs: 10 },
+    });
+
+    const docs = await loader.load({ urls: ['a', 'b', 'c', 'd'].map(page => `${origin}/${page}`) });
+
+    expect(docs.map(d => d.metadata.source)).toEqual([`${origin}/a`, `${origin}/d`]);
+    expect(lines).toEqual([
+      `log Fetching ${origin}/a?locale=en-US`,
+      `warn Retrying ${origin}/a?locale=en-US (attempt 1, HTTP 503) in 10ms`,
+      `log Fetching ${origin}/b?locale=en-US`,
+      `warn Skipping ${origin}/b - HTTP status: 404`,
+      `log Fetching ${origin}/c?locale=en-US`,
+      `warn Retrying ${origin}/c?locale=en-US (attempt 1, TypeError: network down) in 10ms`,
+      `error Error fetching ${origin}/c: TypeError: network down`,
+      `log Fetching ${origin}/d?locale=en-US`,
+    ]);
+  });
+});
+
 describe('StripeDocsDocumentLoader format', () => {
   const markdown = `# 決済画面の構築
 
