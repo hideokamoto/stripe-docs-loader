@@ -59,12 +59,20 @@ export function parseStripeChangelog(
 ): StripeChangelogVersion[] {
   const versions: StripeChangelogVersion[] = [];
   let current: StripeChangelogVersion | undefined;
+  let category: string | undefined;
 
   for (const line of markdown.split('\n')) {
     const h2 = line.match(/^##\s+(.+)$/);
     if (h2) {
       current = { version: h2[1], date: h2[1].slice(0, 10), entries: [] };
       versions.push(current);
+      category = undefined;
+      continue;
+    }
+
+    const h3 = line.match(/^###\s+(.+)$/);
+    if (h3) {
+      category = h3[1];
       continue;
     }
 
@@ -85,6 +93,7 @@ export function parseStripeChangelog(
     current.entries.push({
       version: current.version,
       date: current.date,
+      category,
       title: linkMatch ? linkMatch[1] : titleCell,
       link: link ? absoluteLink(link, baseUrl) : '',
       affectedProducts: productsCell.split(',').map(product => product.trim()),

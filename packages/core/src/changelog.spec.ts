@@ -95,4 +95,37 @@ describe('parseStripeChangelog', () => {
       'https://exa mple.com/broken.md'
     );
   });
+
+  it('### 見出しをカテゴリとして後続の行に付け、次のバージョンでは引き継がない', () => {
+    const markdown = `## 2026-11-18.endive
+
+### Connect and Accounts v2
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| [Adds PayPay](https://docs.stripe.com/changelog/endive/2026-11-18/paypay.md) | Connect | Non-breaking | api |
+
+### Payments
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| [Removes a parameter](https://docs.stripe.com/changelog/endive/2026-11-18/remove.md) | Payments | Breaking | api |
+
+## 2026-10-28.preview
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| [Adds an appearance option](https://docs.stripe.com/changelog/endive/2026-10-28/appearance.md) | Elements | Non-breaking | stripejs |
+`;
+
+    expect(
+      parseStripeChangelog(markdown).flatMap(version =>
+        version.entries.map(({ title, category }) => ({ title, category }))
+      )
+    ).toEqual([
+      { title: 'Adds PayPay', category: 'Connect and Accounts v2' },
+      { title: 'Removes a parameter', category: 'Payments' },
+      { title: 'Adds an appearance option', category: undefined },
+    ]);
+  });
 });
