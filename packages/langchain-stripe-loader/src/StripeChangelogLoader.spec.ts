@@ -362,5 +362,36 @@ describe('StripeChangelogDocumentLoader', () => {
         'Skipping details of https://docs.stripe.com/changelog/dahlia/2026-03-25/invoices.md - HTTP status: 404'
       );
     });
+
+    it('詳細ページの 5xx は rateLimit に従って警告を出して再試行する', async () => {
+      const logger = silentLogger();
+      const detailFetch = fakeFetch();
+      let failed = false;
+      const fetch = vi.fn(async (url: string) => {
+        if (url.includes('/paypay.md') && !failed) {
+          failed = true;
+          return new Response('busy', { status: 503 });
+        }
+        return detailFetch(url);
+      });
+      const sleep = vi.fn(async (_ms: number) => {});
+      const loader = new StripeChangelogDocumentLoader({
+        fetch,
+        sleep,
+        rateLimit: { ...noDelay, maxRetries: 1, backoffBaseMs: 10 },
+        logger,
+      });
+
+      const docs = await loader.load({ includeDetails: true, limit: 1 });
+
+      expect(docs[0].metadata.detailsFetched).toBe(true);
+      expect(docs[0].pageContent).toBe(
+        '# Detail of /changelog/endive/2026-11-18/paypay.md\n\nBody'
+      );
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Retrying https://docs.stripe.com/changelog/endive/2026-11-18/paypay.md?locale=en-US (attempt 1, HTTP 503) in 10ms'
+      );
+      expect(sleep.mock.calls).toEqual([[10]]);
+    });
   });
 });
