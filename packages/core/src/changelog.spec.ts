@@ -361,4 +361,20 @@ Preview text only.
       'Indented row',
     ]);
   });
+
+  it('列が 3 つに満たない行とタイトルの空の行はエントリにしない', () => {
+    const markdown = [
+      '## 2026-11-18.endive',
+      '| Title | Affected Products | Breaking change? | Category |',
+      '| --- | --- | --- | --- |',
+      '|',
+      '| Two | columns |',
+      '|  | Payments | Breaking | api |',
+      '| Removes a parameter | Payments | Breaking | api |',
+    ].join('\n');
+
+    expect(parseStripeChangelog(markdown)[0].entries.map(entry => entry.title)).toEqual([
+      'Removes a parameter',
+    ]);
+  });
 });

@@ -101,19 +101,23 @@ export function parseStripeChangelog(
       .map(cell => cell.trim());
     const isHeader = cells[0].toLowerCase() === 'title';
     const isSeparator = cells.every(cell => /^:?-+:?$/.test(cell));
-    if (isHeader || isSeparator) {
+    if (cells.length < 3 || isHeader || isSeparator) {
       continue;
     }
 
     const [titleCell, productsCell, breakingCell, typeCell] = cells;
     const linkMatch = titleCell.match(/\[([^\]]+)\]\(([^)]+)\)/);
+    const title = linkMatch ? linkMatch[1] : titleCell;
+    if (!title) {
+      continue;
+    }
     const link = linkMatch ? linkMatch[2].trim() : '';
     current.entries.push({
       release: current.release,
       version: current.version,
       date: current.date,
       category,
-      title: linkMatch ? linkMatch[1] : titleCell,
+      title,
       link: link ? absoluteLink(link, baseUrl) : '',
       affectedProducts: productsCell
         .split(',')
