@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { StripeDocsDocumentLoader } from './StripeDocsLoader';
-import * as urlFilter from './utils/url-filter';
+import * as urlFilter from './url-filter';
 
 // モックの作成
 vi.mock('stripe-loaders-core', async importOriginal => ({

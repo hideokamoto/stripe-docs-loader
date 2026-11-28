@@ -3,7 +3,7 @@ import { BaseDocumentLoader } from '@langchain/core/document_loaders/base';
 import { BaseDocumentTransformer, Document } from '@langchain/core/documents';
 import { NodeHtmlMarkdown } from 'node-html-markdown';
 import { extractArticleFromHTML, parseMarkdownDocument, toMarkdownUrl } from './utils';
-import { filterUrls } from './utils/url-filter';
+import { filterUrls } from './url-filter';
 import {
   resolveLoaderOptions,
   type ResolvedLoaderOptions,
