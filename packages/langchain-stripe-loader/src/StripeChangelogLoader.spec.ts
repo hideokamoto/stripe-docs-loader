@@ -194,4 +194,45 @@ describe('StripeChangelogDocumentLoader', () => {
       ].join('\n')
     );
   });
+
+  describe('絞り込み', () => {
+    const titles = async (options: Parameters<StripeChangelogDocumentLoader['load']>[0]) => {
+      const loader = new StripeChangelogDocumentLoader({
+        fetch: fakeFetch(),
+        rateLimit: noDelay,
+        logger: silentLogger(),
+      });
+      return (await loader.load(options)).map(doc => doc.metadata.title);
+    };
+
+    it('since はその日付以降のバージョンのエントリだけを返す（当日を含む）', async () => {
+      expect(await titles({ since: '2026-11-01' })).toEqual(['Adds PayPay', 'Removes a parameter']);
+      expect(await titles({ since: '2026-03-25' })).toEqual([
+        'Adds PayPay',
+        'Removes a parameter',
+        'Changes invoices',
+        'No detail page',
+      ]);
+      expect(await titles({ since: '2026-11-19' })).toEqual([]);
+    });
+
+    it('since を指定すると日付の無いバージョンのエントリは返さない', async () => {
+      const undated = `# Changelog
+
+## Unreleased
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| Undated entry | Payments | Breaking | api |
+`;
+      const loader = new StripeChangelogDocumentLoader({
+        fetch: vi.fn(async (_url: string) => new Response(undated)),
+        rateLimit: noDelay,
+        logger: silentLogger(),
+      });
+
+      expect(await loader.load()).toHaveLength(1);
+      expect(await loader.load({ since: '2000-01-01' })).toEqual([]);
+    });
+  });
 });
