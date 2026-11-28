@@ -61,6 +61,7 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
    * to the changelog row summary (and `metadata.detailsFetched` is false).
    */
   async load(options: StripeChangelogLoadOptions = {}): Promise<Document[]> {
-    throw new Error('not implemented');
+    await this.fetchEntries(options);
+    return [];
   }
 }

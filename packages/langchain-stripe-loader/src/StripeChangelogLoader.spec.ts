@@ -88,4 +88,15 @@ describe('StripeChangelogDocumentLoader', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(sleep.mock.calls).toEqual([[10]]);
   });
+
+  it('changelog 本体の取得に失敗したら load は例外にする', async () => {
+    const fetch = vi.fn(async (_url: string) => new Response('missing', { status: 404 }));
+    const loader = new StripeChangelogDocumentLoader({
+      fetch,
+      rateLimit: noDelay,
+      logger: silentLogger(),
+    });
+
+    await expect(loader.load()).rejects.toThrow('Failed to fetch Stripe changelog: 404');
+  });
 });
