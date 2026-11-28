@@ -216,4 +216,27 @@ Stripe API の変更点とアップグレードを追跡します。
       { version: '2026-03-25.dahlia', titles: ['Inside another version'] },
     ]);
   });
+
+  it('エントリの無いバージョンは結果に含めない', () => {
+    const markdown = `# Changelog
+
+# Endive
+## 2026-11-18.endive
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| Removes a parameter | Payments | Breaking | api |
+
+## 2026-11-18.preview
+
+## 2026-10-28.preview
+
+Preview text only.
+`;
+
+    expect(parseStripeChangelog(markdown).map(version => version.version)).toEqual([
+      '2026-11-18.endive',
+    ]);
+    expect(parseStripeChangelog('# Changelog\n\n## 2026-01-01\n\ntext only')).toEqual([]);
+  });
 });

@@ -116,7 +116,7 @@ export function parseStripeChangelog(
     });
   }
 
-  return versions;
+  return versions.filter(version => version.entries.length > 0);
 }
 
 export interface FetchStripeChangelogOptions {
