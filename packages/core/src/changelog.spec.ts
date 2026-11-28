@@ -178,4 +178,42 @@ Stripe API の変更点とアップグレードを追跡します。
     expect(version.release).toBeUndefined();
     expect(version.entries[0].release).toBeUndefined();
   });
+
+  it('バージョンの外にある表の行は読まない', () => {
+    const markdown = `# Changelog
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| Before any version | Payments | Breaking | api |
+
+# Endive
+## 2026-11-18.endive
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| Inside a version | Payments | Breaking | api |
+
+# Dahlia
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| Between a release and its first version | Billing | Breaking | api |
+
+## 2026-03-25.dahlia
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| Inside another version | Billing | Breaking | api |
+`;
+
+    expect(
+      parseStripeChangelog(markdown).map(version => ({
+        version: version.version,
+        titles: version.entries.map(entry => entry.title),
+      }))
+    ).toEqual([
+      { version: '2026-11-18.endive', titles: ['Inside a version'] },
+      { version: '2026-03-25.dahlia', titles: ['Inside another version'] },
+    ]);
+  });
 });

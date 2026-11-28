@@ -71,6 +71,7 @@ export function parseStripeChangelog(
         release = h1[1];
       }
       seenTitle = true;
+      current = undefined;
       continue;
     }
 
