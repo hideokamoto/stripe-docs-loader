@@ -273,4 +273,22 @@ Preview text only.
       category: 'Payments',
     });
   });
+
+  it('Breaking 列は大文字小文字と空白を無視して判定する', () => {
+    const cells = ['Breaking', 'BREAKING', 'Break ing', 'Non-breaking', 'NON-BREAKING'];
+    const markdown = [
+      '## 2026-11-18.endive',
+      '| Title | Affected Products | Breaking change? | Category |',
+      '| --- | --- | --- | --- |',
+      ...cells.map(cell => `| ${cell} | Payments | ${cell} | api |`),
+    ].join('\n');
+
+    expect(parseStripeChangelog(markdown)[0].entries.map(entry => entry.isBreakingChange)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
 });

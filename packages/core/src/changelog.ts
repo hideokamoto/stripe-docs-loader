@@ -113,7 +113,7 @@ export function parseStripeChangelog(
       title: linkMatch ? linkMatch[1] : titleCell,
       link: link ? absoluteLink(link, baseUrl) : '',
       affectedProducts: productsCell.split(',').map(product => product.trim()),
-      isBreakingChange: breakingCell === 'Breaking',
+      isBreakingChange: breakingCell.toLowerCase().replace(/\s+/g, '') === 'breaking',
       changeType: typeCell,
     });
   }
