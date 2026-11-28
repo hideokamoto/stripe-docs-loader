@@ -114,7 +114,7 @@ export function parseStripeChangelog(
       link: link ? absoluteLink(link, baseUrl) : '',
       affectedProducts: productsCell.split(',').map(product => product.trim()),
       isBreakingChange: breakingCell.toLowerCase().replace(/\s+/g, '') === 'breaking',
-      changeType: typeCell,
+      changeType: typeCell || undefined,
     });
   }
 

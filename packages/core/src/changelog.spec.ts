@@ -291,4 +291,30 @@ Preview text only.
       false,
     ]);
   });
+
+  it('Category 列が無い・空の行は変更種別を持たない', () => {
+    const markdown = `## 2026-11-18.endive
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| With a change type | Payments | Breaking | stripejs |
+| Empty change type | Payments | Breaking |  |
+
+## 2017-01-27
+
+| Title | Affected Products | Breaking change? |
+| --- | --- | --- |
+| Three column table | Payments | Breaking |
+`;
+
+    expect(
+      parseStripeChangelog(markdown).flatMap(version =>
+        version.entries.map(({ title, changeType }) => ({ title, changeType }))
+      )
+    ).toEqual([
+      { title: 'With a change type', changeType: 'stripejs' },
+      { title: 'Empty change type', changeType: undefined },
+      { title: 'Three column table', changeType: undefined },
+    ]);
+  });
 });
