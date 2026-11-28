@@ -1,8 +1,9 @@
-import { SitemapProcessor, fetchWithRetry, RequestPacer } from 'stripe-loaders-core';
+import { SitemapProcessor } from 'stripe-loaders-core';
 import { BaseDocumentLoader } from '@langchain/core/document_loaders/base';
 import { BaseDocumentTransformer, Document } from '@langchain/core/documents';
 import { NodeHtmlMarkdown } from 'node-html-markdown';
 import { extractArticleFromHTML, parseMarkdownDocument, toMarkdownUrl } from './utils';
+import { fetchPages } from './fetch-pages';
 import { filterUrls } from './url-filter';
 import {
   resolveLoaderOptions,
@@ -73,61 +74,6 @@ export class StripeDocsDocumentLoader extends BaseDocumentLoader {
     );
   }
 
-  private async fetchArticlesFromURLs(
-    documentUrls: string[],
-    locale: string,
-    format: StripeDocsContentFormat
-  ): Promise<StripeDocsArticle[]> {
-    const { logger } = this.options;
-    const pacer = new RequestPacer(this.options.rateLimit, this.options.sleep);
-    const articles: StripeDocsArticle[] = [];
-
-    for (const docsUrl of documentUrls) {
-      const requestUrl =
-        format === 'markdown' ? toMarkdownUrl(docsUrl, locale) : `${docsUrl}?locale=${locale}`;
-      try {
-        await pacer.wait();
-        logger.log(`Fetching ${requestUrl}`);
-        const response = await fetchWithRetry(requestUrl, undefined, {
-          rateLimit: this.options.rateLimit,
-          fetch: this.options.fetch,
-          sleep: this.options.sleep,
-          onRetry: ({ attempt, waitMs, reason }) =>
-            logger.warn(`Retrying ${requestUrl} (attempt ${attempt}, ${reason}) in ${waitMs}ms`),
-        });
-
-        // Skip if HTTP status code is 400 or higher
-        if (response.status >= 400) {
-          logger.warn(`Skipping ${docsUrl} - HTTP status: ${response.status}`);
-          continue;
-        }
-
-        const body = await response.text();
-
-        if (format === 'markdown') {
-          const { title, description } = parseMarkdownDocument(body);
-          articles.push({ url: docsUrl, content: body.trim(), title, description, format });
-          continue;
-        }
-
-        const extracted = extractArticleFromHTML(body, logger);
-        const titleMatch = body.match(/<title[^>]*>([^<]+)<\/title>/);
-        const descMatch = body.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"[^>]*>/);
-
-        const title = titleMatch ? titleMatch[1].trim() : 'Unknown';
-        const description = descMatch ? descMatch[1].trim() : 'No description';
-        articles.push(
-          ...extracted.map(content => ({ url: docsUrl, content, title, description, format }))
-        );
-      } catch (error) {
-        logger.error(`Error fetching ${docsUrl}: ${error}`);
-        // Skip to the next URL if an error occurs
-        continue;
-      }
-    }
-    return articles;
-  }
-
   /**
    * @deprecated Use `this.load()` and `splitter.splitDocuments()` individually.
    * Loads the documents and splits them using the given document transformer.
@@ -155,7 +101,26 @@ export class StripeDocsDocumentLoader extends BaseDocumentLoader {
     const format = options?.format ?? this.format;
     const documentUrls =
       urls || filterUrls(await this.fetchURLsFromSitemap(), resource, excludeResources);
-    const articles = await this.fetchArticlesFromURLs(documentUrls, locale, format);
+    const articles = await fetchPages(
+      documentUrls,
+      docsUrl =>
+        format === 'markdown' ? toMarkdownUrl(docsUrl, locale) : `${docsUrl}?locale=${locale}`,
+      (body, docsUrl): StripeDocsArticle[] => {
+        if (format === 'markdown') {
+          const { title, description } = parseMarkdownDocument(body);
+          return [{ url: docsUrl, content: body.trim(), title, description, format }];
+        }
+
+        const extracted = extractArticleFromHTML(body, this.options.logger);
+        const titleMatch = body.match(/<title[^>]*>([^<]+)<\/title>/);
+        const descMatch = body.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"[^>]*>/);
+
+        const title = titleMatch ? titleMatch[1].trim() : 'Unknown';
+        const description = descMatch ? descMatch[1].trim() : 'No description';
+        return extracted.map(content => ({ url: docsUrl, content, title, description, format }));
+      },
+      this.options
+    );
 
     // HTML content is converted to Markdown; Markdown content is used as-is
     const nhm = new NodeHtmlMarkdown();

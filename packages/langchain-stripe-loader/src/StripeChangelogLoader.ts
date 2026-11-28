@@ -1,11 +1,11 @@
 import {
   delayWithJitter,
   fetchStripeChangelog,
-  fetchWithRetry,
   type StripeChangelogEntry,
 } from 'stripe-loaders-core';
 import { BaseDocumentLoader } from '@langchain/core/document_loaders/base';
 import { BaseDocumentTransformer, Document } from '@langchain/core/documents';
+import { fetchPage } from './fetch-pages';
 import { toMarkdownUrl } from './utils';
 import {
   resolveLoaderOptions,
@@ -135,23 +135,7 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
         let url = entry.link;
         try {
           url = toMarkdownUrl(entry.link, locale);
-          this.options.logger.log(`Fetching ${url}`);
-          const response = await fetchWithRetry(url, undefined, {
-            rateLimit: this.options.rateLimit,
-            fetch: this.options.fetch,
-            sleep: this.options.sleep,
-            onRetry: ({ attempt, waitMs, reason }) =>
-              this.options.logger.warn(
-                `Retrying ${url} (attempt ${attempt}, ${reason}) in ${waitMs}ms`
-              ),
-          });
-          if (response.status >= 400) {
-            this.options.logger.warn(
-              `Skipping details of ${entry.link} - HTTP status: ${response.status}`
-            );
-          } else {
-            detail = (await response.text()).trim() || null;
-          }
+          detail = (await fetchPage(url, `details of ${entry.link}`, this.options))?.trim() || null;
         } catch (error) {
           this.options.logger.error(`Error fetching ${url}: ${error}`);
         }

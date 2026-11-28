@@ -1,7 +1,8 @@
-import { SitemapProcessor, fetchWithRetry, RequestPacer } from 'stripe-loaders-core';
+import { SitemapProcessor } from 'stripe-loaders-core';
 import { BaseDocumentLoader } from '@langchain/core/document_loaders/base';
 import { BaseDocumentTransformer, Document } from '@langchain/core/documents';
 import { NodeHtmlMarkdown } from 'node-html-markdown';
+import { fetchPages } from './fetch-pages';
 import { extractBodyFromHTML } from './utils';
 import {
   resolveLoaderOptions,
@@ -47,57 +48,6 @@ export class StripeComDocumentLoader extends BaseDocumentLoader {
   }
 
   /**
-   * Fetches article content from a list of URLs
-   * @param {string[]} urls Array of URLs to fetch content from
-   * @param {string} locale Locale for the content
-   * @returns {Promise<StripeDocsArticle[]>} Array of article objects
-   */
-  private async fetchArticlesFromURLs(
-    urls: string[],
-    locale: string
-  ): Promise<StripeDocsArticle[]> {
-    const { logger } = this.options;
-    const pacer = new RequestPacer(this.options.rateLimit, this.options.sleep);
-    const articles: StripeDocsArticle[] = [];
-
-    for (const pageUrl of urls) {
-      const requestUrl = `${pageUrl}?locale=${locale}`;
-      try {
-        await pacer.wait();
-        logger.log(`Fetching ${requestUrl}`);
-        const response = await fetchWithRetry(requestUrl, undefined, {
-          rateLimit: this.options.rateLimit,
-          fetch: this.options.fetch,
-          sleep: this.options.sleep,
-          onRetry: ({ attempt, waitMs, reason }) =>
-            logger.warn(`Retrying ${requestUrl} (attempt ${attempt}, ${reason}) in ${waitMs}ms`),
-        });
-
-        // Skip if HTTP status code is 400 or higher
-        if (response.status >= 400) {
-          logger.warn(`Skipping ${pageUrl} - HTTP status: ${response.status}`);
-          continue;
-        }
-
-        const html = await response.text();
-        const rawArticles = extractBodyFromHTML(html, logger);
-        const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/);
-        const descMatch = html.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"[^>]*>/);
-
-        const title = titleMatch ? titleMatch[1].trim() : 'Unknown';
-        const description = descMatch ? descMatch[1].trim() : 'No description';
-        articles.push(
-          ...rawArticles.map(content => ({ url: pageUrl, content, title, description }))
-        );
-      } catch (error) {
-        logger.error(`Error fetching ${pageUrl}: ${error}`);
-        continue;
-      }
-    }
-    return articles;
-  }
-
-  /**
    * @deprecated Use `this.load()` and `splitter.splitDocuments()` individually.
    * Loads the documents and splits them using the given document transformer.
    * Kept for compatibility with LangChain's `index()` API, which only treats a
@@ -130,7 +80,20 @@ export class StripeComDocumentLoader extends BaseDocumentLoader {
     const { resource, urls } = options ?? {};
     const locale = options?.locale ?? 'en-US';
     const pageUrls = urls || (await this.fetchURLsFromSitemap(resource));
-    const articles = await this.fetchArticlesFromURLs(pageUrls, locale);
+    const articles = await fetchPages(
+      pageUrls,
+      pageUrl => `${pageUrl}?locale=${locale}`,
+      (html, pageUrl): StripeDocsArticle[] => {
+        const rawArticles = extractBodyFromHTML(html, this.options.logger);
+        const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/);
+        const descMatch = html.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"[^>]*>/);
+
+        const title = titleMatch ? titleMatch[1].trim() : 'Unknown';
+        const description = descMatch ? descMatch[1].trim() : 'No description';
+        return rawArticles.map(content => ({ url: pageUrl, content, title, description }));
+      },
+      this.options
+    );
 
     // Use NodeHtmlMarkdown to convert HTML to Markdown
     const nhm = new NodeHtmlMarkdown();
