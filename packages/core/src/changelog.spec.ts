@@ -179,6 +179,26 @@ Stripe API の変更点とアップグレードを追跡します。
     expect(version.entries[0].release).toBeUndefined();
   });
 
+  it('文書タイトルの見出しはバージョンを区切らない（区切るのはリリースの見出しだけ）', () => {
+    const markdown = `## 2026-11-18.preview
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| Before the title | Payments | Breaking | api |
+
+# Changelog
+
+| After the title | Payments | Breaking | api |
+`;
+
+    expect(
+      parseStripeChangelog(markdown).map(version => ({
+        version: version.version,
+        titles: version.entries.map(entry => entry.title),
+      }))
+    ).toEqual([{ version: '2026-11-18.preview', titles: ['Before the title', 'After the title'] }]);
+  });
+
   it('バージョンの外にある表の行は読まない', () => {
     const markdown = `# Changelog
 

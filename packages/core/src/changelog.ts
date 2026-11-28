@@ -69,9 +69,9 @@ export function parseStripeChangelog(
       // The first level-1 heading is the document title ("Changelog" / "変更ログ").
       if (seenTitle) {
         release = h1[1].trim();
+        current = undefined;
       }
       seenTitle = true;
-      current = undefined;
       continue;
     }
 
