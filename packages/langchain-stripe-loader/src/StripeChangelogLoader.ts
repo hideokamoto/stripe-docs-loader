@@ -93,6 +93,9 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
     if (options.breakingOnly) {
       entries = entries.filter(entry => entry.isBreakingChange);
     }
+    if (options.limit !== undefined) {
+      entries = entries.slice(0, Math.max(0, options.limit));
+    }
     return entries;
   }
 

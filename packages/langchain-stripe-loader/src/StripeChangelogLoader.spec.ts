@@ -255,5 +255,12 @@ describe('StripeChangelogDocumentLoader', () => {
         'Changes invoices',
       ]);
     });
+
+    it('limit はほかの絞り込みの後に先頭から N 件を返し、0 以下なら何も返さない', async () => {
+      expect(await titles({ limit: 1 })).toEqual(['Adds PayPay']);
+      expect(await titles({ breakingOnly: true, limit: 1 })).toEqual(['Removes a parameter']);
+      expect(await titles({ limit: 0 })).toEqual([]);
+      expect(await titles({ limit: -1 })).toEqual([]);
+    });
   });
 });
