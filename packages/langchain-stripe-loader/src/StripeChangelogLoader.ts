@@ -90,6 +90,9 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
         entry => entry.release !== undefined && releases.includes(entry.release.toLowerCase())
       );
     }
+    if (options.breakingOnly) {
+      entries = entries.filter(entry => entry.isBreakingChange);
+    }
     return entries;
   }
 

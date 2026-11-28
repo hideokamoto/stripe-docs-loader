@@ -248,5 +248,12 @@ describe('StripeChangelogDocumentLoader', () => {
       ]);
       expect(await titles({ releases: [] })).toEqual([]);
     });
+
+    it('breakingOnly は破壊的変更のエントリだけを返す', async () => {
+      expect(await titles({ breakingOnly: true })).toEqual([
+        'Removes a parameter',
+        'Changes invoices',
+      ]);
+    });
   });
 });
