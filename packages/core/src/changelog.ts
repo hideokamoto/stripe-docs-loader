@@ -68,7 +68,7 @@ export function parseStripeChangelog(
     if (h1) {
       // The first level-1 heading is the document title ("Changelog" / "変更ログ").
       if (seenTitle) {
-        release = h1[1];
+        release = h1[1].trim();
       }
       seenTitle = true;
       current = undefined;
@@ -77,8 +77,9 @@ export function parseStripeChangelog(
 
     const h2 = line.match(/^##\s+(.+)$/);
     if (h2) {
-      const date = h2[1].match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? '';
-      current = { release, version: h2[1], date, entries: [] };
+      const version = h2[1].trim();
+      const date = version.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? '';
+      current = { release, version, date, entries: [] };
       versions.push(current);
       category = undefined;
       continue;
@@ -86,7 +87,7 @@ export function parseStripeChangelog(
 
     const h3 = line.match(/^###\s+(.+)$/);
     if (h3) {
-      category = h3[1];
+      category = h3[1].trim();
       continue;
     }
 

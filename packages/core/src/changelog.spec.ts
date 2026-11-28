@@ -254,4 +254,23 @@ Preview text only.
       { version: 'Unreleased changes', date: '' },
     ]);
   });
+
+  it('見出しの末尾の空白はリリース・バージョン・カテゴリに含めない', () => {
+    const markdown = [
+      '# Changelog',
+      '# Endive  ',
+      '## 2026-11-18.endive \t',
+      '### Payments  ',
+      '| Title | Affected Products | Breaking change? | Category |',
+      '| --- | --- | --- | --- |',
+      '| Removes a parameter | Payments | Breaking | api |',
+    ].join('\n');
+
+    const [{ release, version, category }] = parseStripeChangelog(markdown)[0].entries;
+    expect({ release, version, category }).toEqual({
+      release: 'Endive',
+      version: '2026-11-18.endive',
+      category: 'Payments',
+    });
+  });
 });
