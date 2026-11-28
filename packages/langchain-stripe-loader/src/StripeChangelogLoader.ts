@@ -132,8 +132,9 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
       let detail: string | null = null;
       if (entry.link) {
         await delayWithJitter(requestDelayMs, requestJitterMs, this.options.sleep);
-        const url = toMarkdownUrl(entry.link, locale);
+        let url = entry.link;
         try {
+          url = toMarkdownUrl(entry.link, locale);
           this.options.logger.log(`Fetching ${url}`);
           const response = await fetchWithRetry(url, undefined, {
             rateLimit: this.options.rateLimit,
@@ -149,7 +150,7 @@ export class StripeChangelogDocumentLoader extends BaseDocumentLoader {
               `Skipping details of ${entry.link} - HTTP status: ${response.status}`
             );
           } else {
-            detail = (await response.text()).trim();
+            detail = (await response.text()).trim() || null;
           }
         } catch (error) {
           this.options.logger.error(`Error fetching ${url}: ${error}`);

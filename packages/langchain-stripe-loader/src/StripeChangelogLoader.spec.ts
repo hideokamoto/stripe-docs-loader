@@ -436,6 +436,59 @@ describe('StripeChangelogDocumentLoader', () => {
     });
   });
 
+  describe('includeDetails の異常系', () => {
+    const withBadLink = `# Changelog
+
+# Endive
+## 2026-11-18.endive
+
+### Payments
+
+| Title | Affected Products | Breaking change? | Category |
+| --- | --- | --- | --- |
+| [Broken link](http://[bad) | Payments | Breaking | api |
+| [Adds PayPay](https://docs.stripe.com/changelog/endive/2026-11-18/paypay.md) | Payments | Non-breaking | api |
+`;
+
+    it('URL として読めないリンクのエントリは要約にフォールバックし、残りのエントリも読む', async () => {
+      const logger = silentLogger();
+      const fetch = vi.fn(async (url: string) =>
+        url.startsWith('https://docs.stripe.com/changelog.md')
+          ? new Response(withBadLink)
+          : new Response('# PayPay detail\n')
+      );
+      const loader = new StripeChangelogDocumentLoader({ fetch, rateLimit: noDelay, logger });
+
+      const docs = await loader.load({ includeDetails: true });
+
+      expect(docs.map(d => [d.metadata.title, d.metadata.detailsFetched])).toEqual([
+        ['Broken link', false],
+        ['Adds PayPay', true],
+      ]);
+      expect(docs[0].pageContent).toContain('# Broken link');
+      expect(docs[1].pageContent).toBe('# PayPay detail');
+      expect(logger.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('詳細ページの本文が空なら要約にフォールバックする', async () => {
+      const fetch = vi.fn(async (url: string) =>
+        url.startsWith('https://docs.stripe.com/changelog.md')
+          ? new Response(changelog)
+          : new Response('  \n\n  ')
+      );
+      const loader = new StripeChangelogDocumentLoader({
+        fetch,
+        rateLimit: noDelay,
+        logger: silentLogger(),
+      });
+
+      const docs = await loader.load({ includeDetails: true, limit: 1 });
+
+      expect(docs[0].metadata.detailsFetched).toBe(false);
+      expect(docs[0].pageContent).toContain('# Adds PayPay');
+    });
+  });
+
   describe('LangChain との互換', () => {
     class ParagraphSplitter extends BaseDocumentTransformer {
       lc_namespace = ['test'];
