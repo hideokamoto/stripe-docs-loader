@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseStripeChangelog } from './changelog';
+import { parseStripeChangelog, stripeChangelogUrl } from './changelog';
 
 describe('parseStripeChangelog', () => {
   it('空文字列は空配列', () => {
@@ -429,5 +429,14 @@ Preview text only.
     expect(expected).toHaveLength(1);
     expect(parseStripeChangelog(markdown.replace(/\n/g, '\r\n'))).toEqual(expected);
     expect(parseStripeChangelog(markdown.replace(/\n/g, '\r'))).toEqual(expected);
+  });
+});
+
+describe('stripeChangelogUrl', () => {
+  it('locale があれば locale パラメータを付け、無ければ既定の URL を返す', () => {
+    expect(stripeChangelogUrl()).toBe('https://docs.stripe.com/changelog.md');
+    expect(stripeChangelogUrl({ locale: 'ja-JP' })).toBe(
+      'https://docs.stripe.com/changelog.md?locale=ja-JP'
+    );
   });
 });

@@ -144,7 +144,11 @@ export interface FetchStripeChangelogOptions {
 export function stripeChangelogUrl(
   options: Pick<FetchStripeChangelogOptions, 'locale' | 'url'> = {}
 ): string {
-  throw new Error('not implemented');
+  const url = new URL(STRIPE_CHANGELOG_URL);
+  if (options.locale) {
+    url.searchParams.set('locale', options.locale);
+  }
+  return url.toString();
 }
 
 /**
