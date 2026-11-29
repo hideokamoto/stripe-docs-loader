@@ -68,7 +68,6 @@ export class ConsoleLogger implements Logger {
  * Utility class for processing Stripe docs sitemaps
  */
 export class SitemapProcessor {
-  private debug: boolean;
   private logger: Logger;
   private rateLimit: RateLimitOptions;
   private fetchImpl?: FetchLike;
@@ -79,8 +78,7 @@ export class SitemapProcessor {
    * @param options Configuration options
    */
   constructor(options: SitemapProcessorOptions = {}) {
-    this.debug = options.debug ?? false;
-    this.logger = options.logger ?? new ConsoleLogger(this.debug);
+    this.logger = options.logger ?? new ConsoleLogger(options.debug ?? false);
     this.rateLimit = resolveRateLimit(options.rateLimit);
     this.fetchImpl = options.fetch;
     this.sleep = options.sleep;
@@ -92,32 +90,8 @@ export class SitemapProcessor {
       fetch: this.fetchImpl,
       sleep: this.sleep,
       onRetry: ({ attempt, waitMs, reason }) =>
-        this.logWarning(`Retrying ${url} (attempt ${attempt}, ${reason}) in ${waitMs}ms`),
+        this.logger.warn(`Retrying ${url} (attempt ${attempt}, ${reason}) in ${waitMs}ms`),
     });
-  }
-
-  /**
-   * Log a message if debug mode is enabled
-   * @param message Message to log
-   */
-  private log(message: string): void {
-    this.logger.log(message);
-  }
-
-  /**
-   * Log an error message
-   * @param message Error message to log
-   */
-  private logError(message: string): void {
-    this.logger.error(message);
-  }
-
-  /**
-   * Log a warning message
-   * @param message Warning message to log
-   */
-  private logWarning(message: string): void {
-    this.logger.warn(message);
   }
 
   /**
@@ -149,13 +123,13 @@ export class SitemapProcessor {
   public extractSitemapUrlsFromIndex(content: string): string[] {
     // Input validation
     if (!content || typeof content !== 'string') {
-      this.logError('Invalid input: content must be a string');
+      this.logger.error('Invalid input: content must be a string');
       return [];
     }
 
     // Basic XML structure validation
     if (!content.includes('<?xml') || !content.includes('<sitemapindex')) {
-      this.logError('Invalid sitemap index XML: Missing <?xml or <sitemapindex> elements.');
+      this.logger.error('Invalid sitemap index XML: Missing <?xml or <sitemapindex> elements.');
       return [];
     }
 
@@ -171,18 +145,18 @@ export class SitemapProcessor {
           new URL(url); // Check if URL is valid
           sitemapUrls.push(url);
         } catch (urlError) {
-          this.logWarning(`Skipped invalid URL format: ${url}`);
+          this.logger.warn(`Skipped invalid URL format: ${url}`);
           // Skip invalid URLs
         }
       }
 
       if (sitemapUrls.length === 0) {
-        this.logWarning('No valid URLs found in sitemap index');
+        this.logger.warn('No valid URLs found in sitemap index');
       }
 
       return sitemapUrls;
     } catch (error) {
-      this.logError(`Error extracting URLs from sitemap index: ${error}`);
+      this.logger.error(`Error extracting URLs from sitemap index: ${error}`);
       return []; // Return empty array on error
     }
   }
@@ -222,7 +196,7 @@ export class SitemapProcessor {
    * @returns List of retrieved URLs
    */
   public async fetchAndProcessSitemapIndex(indexUrl: string, baseUrl?: string): Promise<string[]> {
-    this.log(`Fetching sitemap index: ${indexUrl}`);
+    this.logger.log(`Fetching sitemap index: ${indexUrl}`);
     const pacer = new RequestPacer(this.rateLimit, this.sleep);
     await pacer.wait();
     const response = await this.fetchUrl(indexUrl);
@@ -233,17 +207,17 @@ export class SitemapProcessor {
 
     const indexContent = await response.text();
     const sitemapUrls = this.extractSitemapUrlsFromIndex(indexContent);
-    this.log(`Number of sitemap partitions: ${sitemapUrls.length}`);
+    this.logger.log(`Number of sitemap partitions: ${sitemapUrls.length}`);
 
     // Combine URLs from each sitemap file
     const allUrls: string[] = [];
 
     for (let i = 0; i < sitemapUrls.length; i++) {
       const sitemapUrl = sitemapUrls[i];
-      this.log(`Processing partition ${i + 1}/${sitemapUrls.length}: ${sitemapUrl}`);
+      this.logger.log(`Processing partition ${i + 1}/${sitemapUrls.length}: ${sitemapUrl}`);
       await pacer.wait();
       const urls = await this.fetchAndProcessSitemap(sitemapUrl, baseUrl);
-      this.log(`Retrieved ${urls.length} URLs from partition ${i + 1}`);
+      this.logger.log(`Retrieved ${urls.length} URLs from partition ${i + 1}`);
       allUrls.push(...urls);
     }
 
