@@ -15,27 +15,6 @@ vi.mock('stripe-loaders-core', async importOriginal => {
   };
 });
 
-it('silence is golden', () => {
-  expect(true).toBe(true);
-});
-
-/**
- * Just for local development
- */
-it.skip(
-  'test for StripeComDocumentLoader',
-  {
-    timeout: 10000,
-  },
-  async () => {
-    const loader = new StripeComDocumentLoader();
-    const documents = await loader.load({
-      resource: 'blog',
-    });
-    expect(documents).toStrictEqual([]);
-  }
-);
-
 describe('StripeDocsDocumentLoader', () => {
   it(
     'should load documents successfully',

@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { StripeDocsDocumentLoader } from './StripeDocsLoader';
-import * as urlFilter from './utils/url-filter';
 
 // モックの作成
 vi.mock('stripe-loaders-core', async importOriginal => ({
@@ -49,34 +48,22 @@ describe('StripeDocsDocumentLoader', () => {
     loader = new StripeDocsDocumentLoader({ rateLimit: { requestDelayMs: 0, requestJitterMs: 0 } });
   });
 
-  describe('fetchArticlesFromSitemap', () => {
-    it('filterUrls関数を正しく呼び出す', async () => {
-      // filterUrls関数のスパイを作成
-      const filterUrlsSpy = vi.spyOn(urlFilter, 'filterUrls');
-
-      // プライベートメソッドを呼び出すためにanyにキャスト
-      await (loader as any).fetchArticlesFromSitemap({
-        locale: 'ja',
-        resource: 'connect',
-        excludeResources: ['billing'],
-        format: 'html',
-      });
-
-      // filterUrls関数が正しいパラメータで呼び出されたことを確認
-      expect(filterUrlsSpy).toHaveBeenCalledWith(
-        [
-          'https://docs.stripe.com/connect/accounts',
-          'https://docs.stripe.com/docs/connect',
-          'https://docs.stripe.com/billing',
-          'https://docs.stripe.com/get-started/account',
-        ],
-        'connect',
-        ['billing']
-      );
-    });
-  });
-
   describe('load', () => {
+    it.each([
+      [{ resource: 'connect' }, ['https://docs.stripe.com/connect/accounts?locale=ja']],
+      [
+        { excludeResources: ['billing', 'get-started/account'] },
+        [
+          'https://docs.stripe.com/connect/accounts?locale=ja',
+          'https://docs.stripe.com/docs/connect?locale=ja',
+        ],
+      ],
+    ])('sitemap の URL を %o で絞り込んでから取得する', async (filters, requested) => {
+      await loader.load({ locale: 'ja', ...filters });
+
+      expect(vi.mocked(global.fetch).mock.calls.map(call => call[0])).toEqual(requested);
+    });
+
     it('リソースとロケールを指定してドキュメントを読み込む', async () => {
       const documents = await loader.load({
         locale: 'ja',

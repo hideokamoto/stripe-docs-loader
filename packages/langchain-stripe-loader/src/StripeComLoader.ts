@@ -1,23 +1,14 @@
-import { SitemapProcessor, fetchWithRetry, RequestPacer } from 'stripe-loaders-core';
+import { SitemapProcessor } from 'stripe-loaders-core';
 import { BaseDocumentLoader } from '@langchain/core/document_loaders/base';
 import { BaseDocumentTransformer, Document } from '@langchain/core/documents';
 import { NodeHtmlMarkdown } from 'node-html-markdown';
-import { extractBodyFromHTML } from './utils';
+import { fetchPages } from './fetch-pages';
+import { extractBodyFromHTML, parseHtmlDocument } from './utils';
 import {
   resolveLoaderOptions,
   type ResolvedLoaderOptions,
   type StripeLoaderOptions,
 } from './options';
-
-/**
- * Interface representing a Stripe documentation article
- */
-type StripeDocsArticle = {
-  url: string;
-  content: string;
-  title: string;
-  description: string;
-};
 
 /**
  * Document loader for Stripe.com website content
@@ -40,81 +31,10 @@ export class StripeComDocumentLoader extends BaseDocumentLoader {
    * @returns {Promise<string[]>} Array of URLs from the sitemap
    */
   protected async fetchURLsFromSitemap(resource?: string) {
-    return new SitemapProcessor({
-      debug: this.options.debug,
-      logger: this.options.logger,
-      rateLimit: this.options.rateLimit,
-      fetch: this.options.fetch,
-      sleep: this.options.sleep,
-    }).fetchAndProcessSitemapIndex(
+    return new SitemapProcessor(this.options).fetchAndProcessSitemapIndex(
       'https://stripe.com/sitemap/sitemap.xml',
       ['https://stripe.com/', resource].filter(Boolean).join('')
     );
-  }
-
-  /**
-   * Fetches article content from a list of URLs
-   * @param {string[]} urls Array of URLs to fetch content from
-   * @param {string} locale Locale for the content
-   * @returns {Promise<StripeDocsArticle[]>} Array of article objects
-   */
-  private async fetchArticlesFromURLs(
-    urls: string[],
-    locale: string
-  ): Promise<StripeDocsArticle[]> {
-    const { logger } = this.options;
-    const pacer = new RequestPacer(this.options.rateLimit, this.options.sleep);
-    const articles: StripeDocsArticle[] = [];
-
-    for (const pageUrl of urls) {
-      const requestUrl = `${pageUrl}?locale=${locale}`;
-      try {
-        await pacer.wait();
-        logger.log(`Fetching ${requestUrl}`);
-        const response = await fetchWithRetry(requestUrl, undefined, {
-          rateLimit: this.options.rateLimit,
-          fetch: this.options.fetch,
-          sleep: this.options.sleep,
-          onRetry: ({ attempt, waitMs, reason }) =>
-            logger.warn(`Retrying ${requestUrl} (attempt ${attempt}, ${reason}) in ${waitMs}ms`),
-        });
-
-        // Skip if HTTP status code is 400 or higher
-        if (response.status >= 400) {
-          logger.warn(`Skipping ${pageUrl} - HTTP status: ${response.status}`);
-          continue;
-        }
-
-        const html = await response.text();
-        const rawArticles = extractBodyFromHTML(html, logger);
-        const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/);
-        const descMatch = html.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"[^>]*>/);
-
-        const title = titleMatch ? titleMatch[1].trim() : 'Unknown';
-        const description = descMatch ? descMatch[1].trim() : 'No description';
-        articles.push(
-          ...rawArticles.map(content => ({ url: pageUrl, content, title, description }))
-        );
-      } catch (error) {
-        logger.error(`Error fetching ${pageUrl}: ${error}`);
-        continue;
-      }
-    }
-    return articles;
-  }
-
-  /**
-   * Fetches articles from the sitemap
-   * @param {string} resource Optional resource path to filter URLs
-   * @param {string} locale Locale for the content
-   * @returns {Promise<StripeDocsArticle[]>} Array of article objects
-   */
-  private async fetchArticlesFromSitemap(
-    resource: string | undefined,
-    locale: string
-  ): Promise<StripeDocsArticle[]> {
-    const documentUrls = await this.fetchURLsFromSitemap(resource);
-    return this.fetchArticlesFromURLs(documentUrls, locale);
   }
 
   /**
@@ -149,23 +69,23 @@ export class StripeComDocumentLoader extends BaseDocumentLoader {
   }): Promise<Document[]> {
     const { resource, urls } = options ?? {};
     const locale = options?.locale ?? 'en-US';
-    const articles = urls
-      ? await this.fetchArticlesFromURLs(urls, locale)
-      : await this.fetchArticlesFromSitemap(resource, locale);
-
-    // Use NodeHtmlMarkdown to convert HTML to Markdown
+    const pageUrls = urls || (await this.fetchURLsFromSitemap(resource));
+    const articles = await fetchPages(
+      pageUrls,
+      pageUrl => `${pageUrl}?locale=${locale}`,
+      (html, source) => {
+        const { title, description } = parseHtmlDocument(html);
+        return extractBodyFromHTML(html, this.options.logger).map(content => ({
+          content,
+          metadata: { source, title, description },
+        }));
+      },
+      this.options,
+      { precededByRequest: !urls }
+    );
     const nhm = new NodeHtmlMarkdown();
-
     return articles.map(
-      article =>
-        new Document({
-          pageContent: nhm.translate(article.content),
-          metadata: {
-            source: article.url,
-            title: article.title,
-            description: article.description,
-          },
-        })
+      ({ content, metadata }) => new Document({ pageContent: nhm.translate(content), metadata })
     );
   }
 }
