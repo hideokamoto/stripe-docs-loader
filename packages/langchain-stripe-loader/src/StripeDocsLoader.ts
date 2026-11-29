@@ -106,7 +106,8 @@ export class StripeDocsDocumentLoader extends BaseDocumentLoader {
             metadata: { source, ...parseMarkdownDocument(markdown) },
           }),
         ],
-        this.options
+        this.options,
+        { precededByRequest: !urls }
       );
     }
 
@@ -120,7 +121,8 @@ export class StripeDocsDocumentLoader extends BaseDocumentLoader {
           metadata: { source, title, description },
         }));
       },
-      this.options
+      this.options,
+      { precededByRequest: !urls }
     );
     const nhm = new NodeHtmlMarkdown();
     return articles.map(

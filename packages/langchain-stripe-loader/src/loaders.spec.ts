@@ -306,3 +306,71 @@ describe('parseMarkdownDocument', () => {
     expect(parseMarkdownDocument('')).toEqual({ title: 'Unknown', description: 'No description' });
   });
 });
+
+describe('取得の順序と異常系', () => {
+  const pageBody = '# Page\n\nBody\n';
+
+  it('markdown モードで URL として読めない urls があっても、そのページだけ飛ばして残りを読む', async () => {
+    const logger = silentLogger();
+    const fetch = vi.fn(async () => new Response(pageBody));
+    const loader = new StripeDocsDocumentLoader({ fetch, rateLimit: noDelay, logger });
+
+    const docs = await loader.load({
+      urls: ['http://[bad', 'https://docs.stripe.com/a'],
+      format: 'markdown',
+    });
+
+    expect(docs.map(d => d.metadata.source)).toEqual(['https://docs.stripe.com/a']);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('Error fetching http://[bad')
+    );
+  });
+
+  it('Docs: sitemap を取得した後、最初のページの前にも待つ', async () => {
+    const sitemap = `<urlset>${['a', 'b']
+      .map(p => `<url><loc>https://docs.stripe.com/${p}</loc></url>`)
+      .join('')}</urlset>`;
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    const fetch = vi.fn(async (url: string) =>
+      url.endsWith('/sitemap.xml') ? new Response(sitemap) : new Response(pageBody)
+    );
+    const loader = new StripeDocsDocumentLoader({
+      fetch,
+      sleep,
+      rateLimit: { requestDelayMs: 1000, requestJitterMs: 0 },
+      logger: silentLogger(),
+    });
+
+    await loader.load({ format: 'markdown' });
+
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(sleep.mock.calls.map(call => call[0])).toEqual([1000, 1000]);
+  });
+
+  it('StripeCom: sitemap を取得した後、最初のページの前にも待つ', async () => {
+    const index = `<?xml version="1.0"?><sitemapindex>
+      <sitemap><loc>https://stripe.com/sitemap/partition-0.xml</loc></sitemap>
+    </sitemapindex>`;
+    const partition = `<urlset>${['a', 'b']
+      .map(p => `<url><loc>https://stripe.com/${p}</loc></url>`)
+      .join('')}</urlset>`;
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    const fetch = vi.fn(async (url: string) => {
+      if (url.endsWith('/sitemap/sitemap.xml')) return new Response(index);
+      if (url.endsWith('partition-0.xml')) return new Response(partition);
+      return new Response('<html><body><h1>x</h1></body></html>');
+    });
+    const loader = new StripeComDocumentLoader({
+      fetch,
+      sleep,
+      rateLimit: { requestDelayMs: 1000, requestJitterMs: 0 },
+      logger: silentLogger(),
+    });
+
+    await loader.load();
+
+    // index → (待つ) partition → (待つ) page a → (待つ) page b
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(sleep.mock.calls.map(call => call[0])).toEqual([1000, 1000, 1000]);
+  });
+});

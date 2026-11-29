@@ -80,7 +80,8 @@ export class StripeComDocumentLoader extends BaseDocumentLoader {
           metadata: { source, title, description },
         }));
       },
-      this.options
+      this.options,
+      { precededByRequest: !urls }
     );
     const nhm = new NodeHtmlMarkdown();
     return articles.map(

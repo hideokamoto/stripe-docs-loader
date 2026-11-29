@@ -27,23 +27,27 @@ export async function fetchPage(
 }
 
 /**
- * Fetches the pages one at a time, in order. The first request goes out at once, and each
- * later one waits the configured delay. `read` turns each body into results.
- * A page whose final status is 400 or higher, or whose request fails, is logged and left out.
+ * Fetches the pages one at a time, in order. Each request waits the configured delay, except
+ * the first one when `precededByRequest` is false. `read` turns each body into results.
+ * A page whose final status is 400 or higher, whose request URL cannot be built, or whose
+ * request fails, is logged and left out.
  */
 export async function fetchPages<T>(
   pageUrls: readonly string[],
   toRequestUrl: (pageUrl: string) => string,
   read: (body: string, pageUrl: string) => T[],
-  options: ResolvedLoaderOptions
+  options: ResolvedLoaderOptions,
+  { precededByRequest = false }: { precededByRequest?: boolean } = {}
 ): Promise<T[]> {
   const pacer = new RequestPacer(options.rateLimit, options.sleep);
+  if (precededByRequest) {
+    await pacer.wait();
+  }
   const results: T[] = [];
   for (const pageUrl of pageUrls) {
-    const requestUrl = toRequestUrl(pageUrl);
     try {
       await pacer.wait();
-      const body = await fetchPage(requestUrl, pageUrl, options);
+      const body = await fetchPage(toRequestUrl(pageUrl), pageUrl, options);
       if (body !== null) {
         results.push(...read(body, pageUrl));
       }
