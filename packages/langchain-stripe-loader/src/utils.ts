@@ -40,6 +40,77 @@ export function extractBodyFromHTML(htmlString: string, logger: Logger = default
 }
 
 /**
+ * Returns the content of the first div whose class contains Content-article, else Document.
+ */
+function findContentDiv(html: string): { className: string; content: string } | undefined {
+  for (const className of ['Content-article', 'Document']) {
+    const match = new RegExp(
+      String.raw`<div(?:\s+[^>]*?)class=["'][^"']*${className}[^"']*["'](?:[^>]*?)>(.*?)<\/div>`,
+      'is'
+    ).exec(html);
+    if (match?.[1]) {
+      return { className, content: match[1].trim() };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Ways to find the article of a page, tried in order. The first one that finds content wins,
+ * and `miss` is logged for each one that finds nothing.
+ */
+const ARTICLE_STRATEGIES: { find: (html: string, logger: Logger) => string[]; miss: string }[] = [
+  {
+    // Every <article> element
+    find: html => {
+      const articleRegex = /<article(?:\s+[^>]*)?>(.*?)<\/article>/gis;
+      const articles: string[] = [];
+      let match;
+      while ((match = articleRegex.exec(html)) !== null) {
+        if (match[1]) {
+          articles.push(match[1].trim());
+        }
+      }
+      return articles;
+    },
+    miss: 'No article tags found, trying to find main-content',
+  },
+  {
+    // The first div, section, main or article with id="main-content"
+    find: (html, logger) => {
+      const mainContentRegex =
+        /<(div|section|main|article)(?:\s+[^>]*?)id=["']main-content["'](?:[^>]*?)>(.*?)<\/\1>/is;
+      const match = mainContentRegex.exec(html);
+      if (!match?.[2]) {
+        return [];
+      }
+      logger.log('Found element with main-content ID');
+      const div = findContentDiv(match[2]);
+      if (div) {
+        logger.log(`Found content with ${div.className} class`);
+        return [div.content];
+      }
+      logger.log('Using all content within main-content');
+      return [match[2].trim()];
+    },
+    miss: 'No main-content found, trying to find body content',
+  },
+  {
+    // A Content-article or Document div inside <body>
+    find: (html, logger) => {
+      const body = /<body(?:\s+[^>]*?)>(.*?)<\/body>/is.exec(html)?.[1];
+      const div = body ? findContentDiv(body) : undefined;
+      if (!div) {
+        return [];
+      }
+      logger.log(`Found content with ${div.className} class in body`);
+      return [div.content];
+    },
+    miss: 'No specific content container found',
+  },
+];
+
+/**
  * Extracts article tags and their contents from an HTML string
  * @param {string} htmlString - The HTML string to extract from
  * @param {Logger} logger - Logger for diagnostic messages
@@ -47,117 +118,19 @@ export function extractBodyFromHTML(htmlString: string, logger: Logger = default
  */
 export function extractArticleFromHTML(htmlString: string, logger: Logger = defaultLogger) {
   try {
-    // Return empty array if input is null or undefined
     if (!htmlString) {
       logger.log('Input HTML is null or undefined');
       return [];
     }
 
-    const articles: string[] = [];
-
-    // 1. First, look for article tags - changed to more specific regex
-    // Create a function to process one article tag
-    const processArticleTags = () => {
-      // Modified to match only article tags
-      const articleRegex = /<article(?:\s+[^>]*)?>(.*?)<\/article>/gis;
-      let articleMatch;
-      let foundArticles = false;
-
-      while ((articleMatch = articleRegex.exec(htmlString)) !== null) {
-        if (articleMatch[1]) {
-          articles.push(articleMatch[1].trim());
-          foundArticles = true;
-        }
+    for (const { find, miss } of ARTICLE_STRATEGIES) {
+      const articles = find(htmlString, logger);
+      if (articles.length > 0) {
+        return articles;
       }
-
-      return foundArticles;
-    };
-
-    // 2. Function to find elements with main-content
-    const processMainContent = () => {
-      // Limited to specific tags and more specific pattern
-      const mainContentRegex =
-        /<(div|section|main|article)(?:\s+[^>]*?)id=["']main-content["'](?:[^>]*?)>(.*?)<\/\1>/is;
-      const mainContentMatch = mainContentRegex.exec(htmlString);
-
-      if (mainContentMatch && mainContentMatch[2]) {
-        logger.log('Found element with main-content ID');
-
-        // Look for div tags with Content-article class
-        const contentArticleRegex =
-          /<div(?:\s+[^>]*?)class=["'][^"']*Content-article[^"']*["'](?:[^>]*?)>(.*?)<\/div>/is;
-        const contentArticleMatch = contentArticleRegex.exec(mainContentMatch[2]);
-
-        if (contentArticleMatch && contentArticleMatch[1]) {
-          logger.log('Found content with Content-article class');
-          articles.push(contentArticleMatch[1].trim());
-          return true;
-        }
-
-        // Look for div tags with Document class
-        const documentRegex =
-          /<div(?:\s+[^>]*?)class=["'][^"']*Document[^"']*["'](?:[^>]*?)>(.*?)<\/div>/is;
-        const documentMatch = documentRegex.exec(mainContentMatch[2]);
-
-        if (documentMatch && documentMatch[1]) {
-          logger.log('Found content with Document class');
-          articles.push(documentMatch[1].trim());
-          return true;
-        }
-
-        // Use all content within main-content
-        logger.log('Using all content within main-content');
-        articles.push(mainContentMatch[2].trim());
-        return true;
-      }
-
-      return false;
-    };
-
-    // 3. Function to find content in body tag
-    const processBody = () => {
-      // Look for body tag - specific pattern
-      const bodyRegex = /<body(?:\s+[^>]*?)>(.*?)<\/body>/is;
-      const bodyMatch = bodyRegex.exec(htmlString);
-
-      if (bodyMatch && bodyMatch[1]) {
-        // Look for div tags with Content-article class
-        const contentArticleRegex =
-          /<div(?:\s+[^>]*?)class=["'][^"']*Content-article[^"']*["'](?:[^>]*?)>(.*?)<\/div>/is;
-        const contentArticleMatch = contentArticleRegex.exec(bodyMatch[1]);
-
-        if (contentArticleMatch && contentArticleMatch[1]) {
-          logger.log('Found content with Content-article class in body');
-          articles.push(contentArticleMatch[1].trim());
-          return true;
-        }
-
-        // Look for div tags with Document class
-        const documentRegex =
-          /<div(?:\s+[^>]*?)class=["'][^"']*Document[^"']*["'](?:[^>]*?)>(.*?)<\/div>/is;
-        const documentMatch = documentRegex.exec(bodyMatch[1]);
-
-        if (documentMatch && documentMatch[1]) {
-          logger.log('Found content with Document class in body');
-          articles.push(documentMatch[1].trim());
-          return true;
-        }
-      }
-
-      logger.log('No specific content container found');
-      return false;
-    };
-
-    // Try processing in sequence
-    if (!processArticleTags()) {
-      logger.log('No article tags found, trying to find main-content');
-      if (!processMainContent()) {
-        logger.log('No main-content found, trying to find body content');
-        processBody();
-      }
+      logger.log(miss);
     }
-
-    return articles;
+    return [];
   } catch (error) {
     logger.error(`Error extracting article from HTML: ${error}`);
     return [];
