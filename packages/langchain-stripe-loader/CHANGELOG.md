@@ -1,5 +1,16 @@
 # langchain-stripe-loader
 
+## 0.4.0
+
+### Minor Changes
+
+- 6507d9e: Drop support for end-of-life Node.js versions. Both packages now require Node.js `^22.0.0 || ^24.0.0 || >=26.0.0`.
+
+### Patch Changes
+
+- Updated dependencies [6507d9e]
+  - stripe-loaders-core@0.4.0
+
 ## 0.3.1
 
 ### Patch Changes
