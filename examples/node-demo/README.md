@@ -11,7 +11,7 @@ This demo showcases:
 
 ## Prerequisites
 
-- Node.js (v20 or later)
+- Node.js 22.x, 24.x, or 26.x and later
 - npm or yarn
 
 ## Installation
